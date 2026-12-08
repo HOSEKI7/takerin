@@ -2,6 +2,7 @@
 title: "Cara Atur Gaji Bulanan Biar Nggak Boncos"
 slug: "cara-atur-gaji-bulanan-biar-nggak-boncos"
 excerpt: "Panduan lengkap cara atur gaji bulanan agar tidak cepat habis. Gunakan metode takaran jatah persentase dari Takerin untuk keuangan yang lebih tenang."
+image: "https://takerin.my.id/brand/og-image.png"
 date: "2026-10-20"
 author: "Tim Finansial Takerin"
 targetKeyword: "cara atur gaji bulanan"
@@ -62,17 +63,17 @@ Selama pengeluaran hiburan masih berada di dalam batas takaran yang sudah kamu t
 
 ## 3 Langkah Praktis Menerapkan Takaran Gaji
 
-1. **Ketahui Tanggal Gajian dan Total Pemasukan**  
-   Catat tanggal pasti kamu menerima pendapatan. Jika kamu memiliki pemasukan tambahan (freelance atau side hustle), totalkan seluruhnya sebagai Pemasukan Bulanan.
+1. **Ketahui Tanggal Gajian dan Sumber Pemasukan**  
+   Catat Tanggal Gajian pasti kamu menerima pendapatan. Jika kamu memiliki beberapa Sumber Pemasukan (gaji, freelance, atau side hustle), totalkan seluruhnya sebagai Pemasukan Bulanan untuk satu Periode Bulan.
 
 2. **Tentukan Persentase Tiap Kategori**  
-   Pastikan total seluruh persentase kategori berjumlah pas 100%. Tidak boleh ada rupiah yang mengambang tanpa tujuan.
+   Pastikan total seluruh persentase Kategori berjumlah pas 100%. Tidak boleh ada rupiah yang mengambang tanpa tujuan.
 
 3. **Gunakan Alat Bantu yang Sederhana**  
-   Jangan gunakan sistem yang terlalu rumit sampai membuatmu malas mencatat. Aplikasi [Takerin](/) dirancang khusus untuk membagi gaji bulanan ke dalam takaran jatah per kategori dan mencatat pengeluaran harian hanya dalam 5 detik.
+   Jangan gunakan sistem yang terlalu rumit sampai membuatmu malas mencatat. Aplikasi [Takerin](/) dirancang khusus untuk membagi Pemasukan Bulanan ke dalam takaran jatah per Kategori dan mencatat Pengeluaran harian hanya dalam 5 detik.
 
 ## Kesimpulan
 
 Mengatur gaji bulanan bukanlah tentang hidup menderita dan menolak semua kesenangan, melainkan tentang memberi batasan yang sadar agar kamu tidak kaget di akhir bulan. Dengan membagi jatah di awal, kamu memegang kendali penuh atas uangmu.
 
-Siap mengatur gajimu lebih rapi? [Daftar akun Takerin gratis sekarang](/auth/register) dan mulai takar keuanganmu hari ini!
+Kamu bisa mencoba hitungan cepat di [Kalkulator Takaran Gaji](/kalkulator) atau mengenal visi kami di [halaman Tentang Takerin](/tentang). Siap mengatur gajimu lebih rapi? [Daftar akun Takerin gratis sekarang](/auth/register) dan mulai takar keuanganmu hari ini!

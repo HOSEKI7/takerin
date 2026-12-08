@@ -66,6 +66,7 @@
 <svelte:head>
 	<title>{t('auth.login.title')} — Takerin</title>
 	<meta name="description" content={t('auth.login.subtitle')} />
+	<meta name="robots" content="noindex, follow" />
 	<link rel="canonical" href="https://takerin.my.id/auth/login" />
 
 	<!-- Open Graph -->

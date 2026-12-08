@@ -19,6 +19,15 @@ describe('Blog Routes, Prerendering & SEO (Seams 2 & 3)', () => {
 		expect(data).toHaveProperty('posts');
 		expect(Array.isArray(data.posts)).toBe(true);
 		expect(data.posts.length).toBeGreaterThanOrEqual(3);
+		for (const post of data.posts) {
+			expect(post.title.length).toBeLessThanOrEqual(50);
+			expect(post.excerpt.length).toBeLessThanOrEqual(155);
+			expect(post.image).toBe('https://takerin.my.id/brand/og-image.png');
+			const fullPost = (await blogSlugLoad({
+				params: { slug: post.slug }
+			} as unknown as Parameters<typeof blogSlugLoad>[0])) as { post: BlogPost };
+			expect(fullPost.post.html.toLowerCase()).not.toMatch(/\b(transaksi|pos)\b/);
+		}
 	});
 
 	it('exports prerender = true, generates entries, and loads post by slug in /blog/[slug]/+page.ts', async () => {
@@ -93,10 +102,12 @@ describe('Blog Routes, Prerendering & SEO (Seams 2 & 3)', () => {
 		expect(blogSlugContent).toContain("'@type': 'Article'");
 		expect(blogSlugContent).toContain('headline: data.post.title');
 		expect(blogSlugContent).toContain('image: data.post.image');
+		expect(blogSlugContent).toContain('dateModified: data.post.date');
 		expect(blogSlugContent).toContain('og-image.png');
 		expect(blogSlugContent).toMatch(/property="og:type"[^>]*content="article"/);
 		expect(blogSlugContent).toMatch(/<link[^>]*rel="canonical"/);
 		expect(blogSlugContent).toContain('/auth/register');
-		expect(blogSlugContent).toContain('href="/"');
+		expect(blogSlugContent).toContain('/kalkulator');
+		expect(blogSlugContent).toContain('PublicFooter');
 	});
 });

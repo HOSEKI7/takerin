@@ -79,11 +79,15 @@ describe('PublicNavbar Component', () => {
 			}
 		});
 
-		// Links should only be Beranda and Blog
+		// Links should include Beranda, Kalkulator, Blog, Tentang
 		expect(html).toContain('href="/"');
 		expect(html).toContain('Beranda');
+		expect(html).toContain('href="/kalkulator"');
+		expect(html).toContain('Kalkulator');
 		expect(html).toContain('href="/blog"');
 		expect(html).toContain('Blog');
+		expect(html).toContain('href="/tentang"');
+		expect(html).toContain('Tentang');
 
 		// No landing page sections
 		expect(html).not.toContain('href="#fitur"');
@@ -105,8 +109,9 @@ describe('PublicNavbar Component', () => {
 		expect(landingMobileHtml).toContain('aria-label="Navigasi Mobile"');
 		expect(landingMobileHtml).toContain('href="#masalah"');
 		expect(landingMobileHtml).toContain('href="#fitur"');
+		expect(landingMobileHtml).toContain('href="/kalkulator"');
 
-		// When on blog, mobile menu also contains only Beranda and Blog
+		// When on blog, mobile menu also contains public page links without landing anchors
 		const { html: blogMobileHtml } = render(PublicNavbar, {
 			props: {
 				currentPath: '/blog',
@@ -116,7 +121,9 @@ describe('PublicNavbar Component', () => {
 
 		expect(blogMobileHtml).toContain('aria-label="Navigasi Mobile"');
 		expect(blogMobileHtml).toContain('Beranda');
+		expect(blogMobileHtml).toContain('Kalkulator');
 		expect(blogMobileHtml).toContain('Blog');
+		expect(blogMobileHtml).toContain('Tentang');
 		expect(blogMobileHtml).not.toContain('href="#fitur"');
 		expect(blogMobileHtml).not.toContain('href="#cara-kerja"');
 	});

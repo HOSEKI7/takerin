@@ -15,7 +15,7 @@ describe('Landing Page & SEO (+page.svelte & routes)', () => {
 		expect(pageModule.prerender).toBe(true);
 	});
 
-	it('generates valid sitemap.xml route', async () => {
+	it('generates valid sitemap.xml route without thin auth pages', async () => {
 		const sitemapModule = await import('./sitemap.xml/+server.js');
 		expect(sitemapModule.prerender).toBe(true);
 		const response = await sitemapModule.GET();
@@ -23,9 +23,13 @@ describe('Landing Page & SEO (+page.svelte & routes)', () => {
 		expect(response.headers.get('Content-Type')).toContain('application/xml');
 		const body = await response.text();
 		expect(body).toContain('<loc>https://takerin.my.id/</loc>');
+		expect(body).toContain('<loc>https://takerin.my.id/kalkulator</loc>');
 		expect(body).toContain('<loc>https://takerin.my.id/blog</loc>');
-		expect(body).toContain('<loc>https://takerin.my.id/auth/register</loc>');
-		expect(body).toContain('<loc>https://takerin.my.id/auth/login</loc>');
+		expect(body).toContain('<loc>https://takerin.my.id/tentang</loc>');
+		expect(body).toContain('<loc>https://takerin.my.id/privacy</loc>');
+		expect(body).toContain('<loc>https://takerin.my.id/terms</loc>');
+		expect(body).not.toContain('<loc>https://takerin.my.id/auth/register</loc>');
+		expect(body).not.toContain('<loc>https://takerin.my.id/auth/login</loc>');
 	});
 
 	it('generates valid robots.txt route', async () => {
@@ -37,7 +41,11 @@ describe('Landing Page & SEO (+page.svelte & routes)', () => {
 		const body = await response.text();
 		expect(body).toContain('User-agent: *');
 		expect(body).toContain('Sitemap: https://takerin.my.id/sitemap.xml');
+		expect(body).toContain('Allow: /kalkulator');
 		expect(body).toContain('Allow: /blog');
+		expect(body).toContain('Allow: /tentang');
+		expect(body).toContain('Allow: /privacy');
+		expect(body).toContain('Allow: /terms');
 		expect(body).toContain('Allow: /llms.txt');
 		expect(body).toContain('Allow: /pricing.md');
 		expect(body).toContain('User-agent: OAI-SearchBot');
@@ -48,6 +56,8 @@ describe('Landing Page & SEO (+page.svelte & routes)', () => {
 		expect(body).toContain('Disallow: /api/');
 		expect(body).toContain('Disallow: /offline');
 		expect(body).toContain('Disallow: /auth/reset-password');
+		expect(body).toContain('Disallow: /auth/two-factor');
+		expect(body).toContain('Disallow: /auth/forgot-password');
 		expect(body).toContain('Disallow: /auth/admin-invite/');
 	});
 
@@ -141,11 +151,100 @@ describe('Landing Page & SEO (+page.svelte & routes)', () => {
 		// Bottom CTA
 		expect(pageContent).toMatch(/Mulai atur keuanganmu sekarang (—|-) gratis selamanya/);
 
-		// Footer
+		// Footer & SEO Consolidation
+		expect(pageContent).toContain('@graph');
+		expect(pageContent).toContain('PublicFooter');
+		expect(pageContent).toContain('/kalkulator');
+		expect(pageContent).toContain('/tentang');
+		expect(pageContent).toContain('data.posts');
+		expect(pageContent).toContain('<details');
 		expect(pageContent).toContain('https://github.com/HOSEKI7/takerin');
 
 		// Dark Mode Support
 		expect(pageContent).toContain('dark:bg-dark-canvas');
 		expect(pageContent).toContain('dark:text-paper');
+	});
+
+	it('exports prerender = true and valid SEO metadata on /kalkulator, /tentang, /privacy, and /terms', async () => {
+		const [kalkulatorMod, tentangMod, privacyMod, termsMod] = await Promise.all([
+			import('./kalkulator/+page.js'),
+			import('./tentang/+page.js'),
+			import('./privacy/+page.js'),
+			import('./terms/+page.js')
+		]);
+
+		expect(kalkulatorMod.prerender).toBe(true);
+		expect(tentangMod.prerender).toBe(true);
+		expect(privacyMod.prerender).toBe(true);
+		expect(termsMod.prerender).toBe(true);
+
+		const routeConfigs = [
+			{
+				file: 'src/routes/kalkulator/+page.svelte',
+				canonical: 'https://takerin.my.id/kalkulator',
+				schemaType: 'WebApplication'
+			},
+			{
+				file: 'src/routes/tentang/+page.svelte',
+				canonical: 'https://takerin.my.id/tentang',
+				schemaType: 'AboutPage'
+			},
+			{
+				file: 'src/routes/privacy/+page.svelte',
+				canonical: 'https://takerin.my.id/privacy',
+				schemaType: 'WebPage'
+			},
+			{
+				file: 'src/routes/terms/+page.svelte',
+				canonical: 'https://takerin.my.id/terms',
+				schemaType: 'WebPage'
+			}
+		];
+
+		for (const route of routeConfigs) {
+			const content = fs.readFileSync(path.resolve(route.file), 'utf-8');
+			expect(content).toMatch(/<title>[^<]+<\/title>/);
+			expect(content).toMatch(/<meta[^>]*name="description"/);
+			expect(content).toContain(`href="${route.canonical}"`);
+			expect(content).toContain("'@type': '" + route.schemaType + "'");
+			expect(content).toContain('PublicFooter');
+			expect(content.toLowerCase()).not.toContain('transaksi');
+		}
+	});
+
+	it('configures raster 48/96px favicons in app.html and avoids inline SVG data URI in +layout.svelte', () => {
+		const appHtml = fs.readFileSync(path.resolve('src/app.html'), 'utf-8');
+		expect(appHtml).toContain('/favicon.ico');
+		expect(appHtml).toContain('/icons/favicon-48.png');
+		expect(appHtml).toContain('/icons/favicon-96.png');
+		expect(fs.existsSync(path.resolve('static/favicon.ico'))).toBe(true);
+		expect(fs.existsSync(path.resolve('static/icons/favicon-48.png'))).toBe(true);
+		expect(fs.existsSync(path.resolve('static/icons/favicon-96.png'))).toBe(true);
+
+		const layoutContent = fs.readFileSync(path.resolve('src/routes/+layout.svelte'), 'utf-8');
+		expect(layoutContent).not.toContain('data:image/svg+xml');
+		expect(layoutContent).toContain("'/kalkulator'");
+		expect(layoutContent).toContain("'/tentang'");
+		expect(layoutContent).toContain("'/privacy'");
+		expect(layoutContent).toContain("'/terms'");
+	});
+
+	it('avoids importing root #lib barrel on public SEO pages and shared chrome to prevent chunk bloat', () => {
+		const publicFiles = [
+			'src/routes/+page.svelte',
+			'src/routes/blog/+page.svelte',
+			'src/routes/blog/[slug]/+page.svelte',
+			'src/routes/kalkulator/+page.svelte',
+			'src/routes/tentang/+page.svelte',
+			'src/routes/privacy/+page.svelte',
+			'src/routes/terms/+page.svelte',
+			'src/lib/components/PublicNavbar.svelte',
+			'src/lib/components/PublicFooter.svelte'
+		];
+
+		for (const file of publicFiles) {
+			const content = fs.readFileSync(path.resolve(file), 'utf-8');
+			expect(content).not.toMatch(/from\s+['"]#lib['"]/);
+		}
 	});
 });

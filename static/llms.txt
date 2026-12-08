@@ -6,11 +6,11 @@ Takerin mengedepankan pendekatan *budgeting proaktif*: membagi pemasukan bulanan
 
 ## Filosofi & Cara Kerja
 
-- **Bagi Jatah di Awal**: Pemasukan bulanan dialokasikan ke dalam beberapa kategori dengan proporsi persentase yang totalnya harus selalu pas 100%.
-- **Siklus Periode Bulan**: Setiap siklus anggaran dimulai dari Tanggal Gajian pengguna hingga satu hari sebelum Tanggal Gajian bulan berikutnya.
-- **Pencatatan Cepat & Tanpa Rasa Waswas**: Pengeluaran harian dicatat dalam hitungan detik. Takerin tidak pernah memblokir pengeluaran yang melebihi takaran, melainkan memberikan pengingat ramah (*friendly warning*).
-- **Kategori Tabungan**: Kategori yang ditandai sebagai tabungan/investasi diperlakukan secara positif (semakin banyak dialokasikan, semakin baik kondisi finansial).
-- **Ringkasan Bulanan**: Evaluasi berkala yang merangkum kebiasaan finansial tiap akhir periode untuk perencanaan bulan berikutnya.
+- **Bagi Jatah di Awal**: Pemasukan Bulanan (gabungan dari seluruh Sumber Pemasukan) dialokasikan ke dalam beberapa Kategori dengan proporsi persentase yang totalnya selalu pas 100%.
+- **Periode Bulan**: Satu siklus anggaran dimulai dari Tanggal Gajian pengguna hingga satu hari sebelum Tanggal Gajian bulan berikutnya (saldo tidak *carry-over*).
+- **Pencatatan Cepat & Pengingat Ramah**: Pengeluaran harian dicatat dalam hitungan detik untuk memperbarui Saldo Kategori. Takerin tidak pernah memblokir Pengeluaran yang melebihi takaran, melainkan memberikan pengingat ramah (*friendly warning*).
+- **Kategori Tabungan & Status Dibekukan (Frozen)**: Kategori yang ditandai sebagai Kategori Tabungan dinilai secara positif. Kategori yang dihapus di tengah Periode Bulan berstatus Dibekukan (*Frozen*) agar Saldo Kategori tetap tercatat aman hingga Periode Bulan berakhir.
+- **Ringkasan Bulanan**: Snapshot evaluasi keuangan saat Periode Bulan berakhir untuk perencanaan Periode Bulan berikutnya.
 
 ## Fitur Utama
 
@@ -32,8 +32,10 @@ Takerin mengedepankan pendekatan *budgeting proaktif*: membagi pemasukan bulanan
 ## Tautan Resmi
 
 - Situs Resmi: https://takerin.my.id/
+- Kalkulator Takaran Gaji: https://takerin.my.id/kalkulator
 - Blog & Edukasi Finansial: https://takerin.my.id/blog
-- Pendaftaran Gratis: https://takerin.my.id/auth/register
-- Masuk Akun: https://takerin.my.id/auth/login
+- Tentang Takerin: https://takerin.my.id/tentang
+- Kebijakan Privasi: https://takerin.my.id/privacy
+- Syarat & Ketentuan: https://takerin.my.id/terms
 - Peta Situs: https://takerin.my.id/sitemap.xml
 - Repositori Sumber Terbuka: https://github.com/HOSEKI7/takerin

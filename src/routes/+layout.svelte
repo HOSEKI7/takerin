@@ -1,6 +1,5 @@
 <script lang="ts">
 	import './layout.css';
-	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types.js';
 	import { initI18n, setLocale } from '#lib/i18n/index.js';
 	import PwaInstallPrompt from '#lib/components/PwaInstallPrompt.svelte';
@@ -13,8 +12,11 @@
 	// Initialize i18n
 	initI18n(untrack(() => data.language));
 
+	const INDONESIAN_PUBLIC_PREFIXES = ['/blog', '/kalkulator', '/tentang', '/privacy', '/terms'];
+
 	const isIndonesianOnlyPage = $derived(
-		page.url.pathname === '/' || page.url.pathname.startsWith('/blog')
+		page.url.pathname === '/' ||
+			INDONESIAN_PUBLIC_PREFIXES.some((prefix) => page.url.pathname.startsWith(prefix))
 	);
 
 	$effect(() => {
@@ -47,7 +49,6 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
 	<meta property="og:site_name" content="Takerin" />
 	<meta property="og:locale" content="id_ID" />
 </svelte:head>

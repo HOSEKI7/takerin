@@ -2,6 +2,7 @@
 title: "Tips Hemat untuk Anak Kos yang Baru Kerja"
 slug: "tips-hemat-anak-kos"
 excerpt: "Kumpulan tips hemat anak kos yang baru mulai kerja (first jobber). Cara membagi uang makan, biaya kos, dan tabungan tanpa harus hidup serba sengsara."
+image: "https://takerin.my.id/brand/og-image.png"
 date: "2026-10-21"
 author: "Tim Finansial Takerin"
 targetKeyword: "tips hemat anak kos"
@@ -54,12 +55,12 @@ Sebagian besar keinginan impulsif akan mereda setelah kamu tidur cukup, dan kamu
 
 ## 5. Takar Pengeluaran dengan Takerin
 
-Pengelolaan uang anak kos tidak butuh rumus spreadsheet rumit yang bikin pusing kepala. Yang kamu butuhkan adalah kejelasan: berapa jatah makan yang tersisa untuk minggu ini?
+Pengelolaan uang anak kos tidak butuh rumus spreadsheet rumit yang bikin pusing kepala. Yang kamu butuhkan adalah kejelasan: berapa Saldo Kategori makan yang tersisa pada Periode Bulan ini?
 
-Aplikasi web [Takerin](/) membantu membagi gaji anak kos ke dalam kategori-kategori persentase yang jelas. Setiap kali kamu selesai makan atau bayar laundry, catat nominalnya dalam waktu 5 detik langsung dari smartphone.
+Aplikasi web [Takerin](/) membantu membagi Pemasukan Bulanan anak kos ke dalam Kategori persentase yang jelas. Setiap kali kamu selesai makan atau bayar laundry, catat Pengeluaran tersebut dalam waktu 5 detik langsung dari smartphone.
 
 ## Mulai Langkah Finansial Pertamamu
 
 Mengatur keuangan mandiri saat merantau adalah salah satu keterampilan hidup paling berharga. Jangan tunggu gajimu bertambah besar untuk mulai mengelolanya dengan rapi.
 
-Mulai takar pengeluaran kosmu sekarang juga dengan [mendaftar gratis di Takerin](/auth/register)!
+Simulasikan biaya kos dan uang makanmu dengan [Kalkulator Takaran Gaji](/kalkulator) atau pelajari contoh alokasi di panduan [Cara Mengatur Gaji 3–5 Juta untuk Pemula](/blog/cara-mengatur-gaji-3-juta-sampai-5-juta). Mulai takar pengeluaran kosmu sekarang juga dengan [mendaftar gratis di Takerin](/auth/register)!

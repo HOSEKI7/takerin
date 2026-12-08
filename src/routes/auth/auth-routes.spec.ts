@@ -624,11 +624,12 @@ describe('Admin Invite Activation Route (/auth/admin-invite/[token])', () => {
 	});
 
 	describe('Auth Pages SEO & Open Graph Metadata', () => {
-		it('contains required SEO meta tags and og:image in /auth/login/+page.svelte', () => {
+		it('contains required SEO meta tags, noindex directive, and og:image in /auth/login/+page.svelte', () => {
 			const loginPath = path.resolve('src/routes/auth/login/+page.svelte');
 			const content = fs.readFileSync(loginPath, 'utf-8');
 
 			expect(content).toContain('<svelte:head>');
+			expect(content).toContain('name="robots" content="noindex, follow"');
 			expect(content).toContain('canonical');
 			expect(content).toContain('property="og:title"');
 			expect(content).toContain('property="og:image"');
@@ -638,11 +639,12 @@ describe('Admin Invite Activation Route (/auth/admin-invite/[token])', () => {
 			expect(content).toContain('name="twitter:card"');
 		});
 
-		it('contains required SEO meta tags and og:image in /auth/register/+page.svelte', () => {
+		it('contains required SEO meta tags, noindex directive, and og:image in /auth/register/+page.svelte', () => {
 			const registerPath = path.resolve('src/routes/auth/register/+page.svelte');
 			const content = fs.readFileSync(registerPath, 'utf-8');
 
 			expect(content).toContain('<svelte:head>');
+			expect(content).toContain('name="robots" content="noindex, follow"');
 			expect(content).toContain('canonical');
 			expect(content).toContain('property="og:title"');
 			expect(content).toContain('property="og:image"');
@@ -652,11 +654,12 @@ describe('Admin Invite Activation Route (/auth/admin-invite/[token])', () => {
 			expect(content).toContain('name="twitter:card"');
 		});
 
-		it('contains required SEO meta tags and og:image in /auth/forgot-password/+page.svelte', () => {
+		it('contains required SEO meta tags, noindex directive, and og:image in /auth/forgot-password/+page.svelte', () => {
 			const forgotPath = path.resolve('src/routes/auth/forgot-password/+page.svelte');
 			const content = fs.readFileSync(forgotPath, 'utf-8');
 
 			expect(content).toContain('<svelte:head>');
+			expect(content).toContain('name="robots" content="noindex, follow"');
 			expect(content).toContain('canonical');
 			expect(content).toContain('property="og:title"');
 			expect(content).toContain('property="og:image"');
@@ -664,6 +667,17 @@ describe('Admin Invite Activation Route (/auth/admin-invite/[token])', () => {
 			expect(content).toContain('property="og:image:width"');
 			expect(content).toContain('property="og:image:height"');
 			expect(content).toContain('name="twitter:card"');
+		});
+
+		it('adds strict noindex, nofollow on secondary auth utility routes', () => {
+			for (const routeFile of [
+				'src/routes/auth/two-factor/+page.svelte',
+				'src/routes/auth/reset-password/+page.svelte',
+				'src/routes/auth/admin-invite/[token]/+page.svelte'
+			]) {
+				const content = fs.readFileSync(path.resolve(routeFile), 'utf-8');
+				expect(content).toContain('name="robots" content="noindex, nofollow"');
+			}
 		});
 	});
 });

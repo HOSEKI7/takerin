@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button, BrandLogo, Badge, PublicNavbar } from '#lib';
+	import Button from '#lib/components/Button.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import PublicNavbar from '#lib/components/PublicNavbar.svelte';
+	import PublicFooter from '#lib/components/PublicFooter.svelte';
 	import { formatBlogDate } from '#lib/blog';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -28,7 +31,7 @@
 			url: 'https://takerin.my.id',
 			logo: {
 				'@type': 'ImageObject',
-				url: 'https://takerin.my.id/brand/og-image.png'
+				url: 'https://takerin.my.id/brand/takerin-logo.webp'
 			}
 		},
 		blogPost: data.posts.map((post) => ({
@@ -72,7 +75,7 @@
 </script>
 
 <svelte:head>
-	<title>Blog & Edukasi Finansial — Tips Atur Gaji Bulanan | Takerin</title>
+	<title>Blog & Edukasi Finansial — Tips Atur Gaji | Takerin</title>
 	<meta
 		name="description"
 		content="Kumpulan panduan praktis cara atur gaji bulanan, tips hemat anak kos, dan strategi alokasi takaran pengeluaran agar tidak boncos bersama Takerin."
@@ -223,8 +226,14 @@
 						</Button>
 					</a>
 					<a
-						href={resolve('/')}
+						href={resolve('/kalkulator')}
 						class="text-sm font-semibold text-lime-voltage underline underline-offset-4 transition hover:opacity-80"
+					>
+						Coba Kalkulator Gaji
+					</a>
+					<a
+						href={resolve('/')}
+						class="text-sm font-semibold text-linen-mist underline underline-offset-4 transition hover:opacity-80"
 					>
 						Pelajari Fitur Takerin
 					</a>
@@ -234,30 +243,5 @@
 	</main>
 
 	<!-- Footer -->
-	<footer class="border-t border-fog bg-paper py-12 dark:border-dark-border dark:bg-dark-surface">
-		<div class="mx-auto max-w-6xl px-4 sm:px-6">
-			<div class="flex flex-col items-center justify-between gap-6 sm:flex-row">
-				<BrandLogo href="/" size="sm" />
-				<div class="flex items-center gap-6 text-xs text-slate dark:text-pebble">
-					<a href={resolve('/')} class="hover:text-forest-ink dark:hover:text-lime-voltage"
-						>Beranda</a
-					>
-					<a href={resolve('/blog')} class="hover:text-forest-ink dark:hover:text-lime-voltage"
-						>Blog</a
-					>
-					<a
-						href={resolve('/auth/register')}
-						class="hover:text-forest-ink dark:hover:text-lime-voltage">Daftar</a
-					>
-					<a
-						href={resolve('/auth/login')}
-						class="hover:text-forest-ink dark:hover:text-lime-voltage">Masuk</a
-					>
-				</div>
-				<p class="text-xs text-slate dark:text-pebble">
-					© 2026 Takerin. Setiap rupiah punya jatah.
-				</p>
-			</div>
-		</div>
-	</footer>
+	<PublicFooter currentPath="/blog" />
 </div>

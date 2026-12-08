@@ -38,12 +38,30 @@ function tryGetEnv(): Record<string, unknown> | undefined {
 	return undefined;
 }
 
+const CANONICAL_HOST = 'takerin.my.id';
+const PAGES_DEV_HOST = 'takerin.pages.dev';
+const PAGES_DEV_SUFFIX = '.takerin.pages.dev';
+
 export const handle: Handle = async ({ event, resolve }) => {
 	if (building) {
 		event.locals.user = null;
 		event.locals.session = null;
 		event.locals.activePeriod = null;
 		return resolve(event);
+	}
+
+	const hostname = event.url?.hostname?.toLowerCase();
+	if (
+		hostname &&
+		hostname !== CANONICAL_HOST &&
+		(hostname === `www.${CANONICAL_HOST}` ||
+			hostname === PAGES_DEV_HOST ||
+			hostname.endsWith(PAGES_DEV_SUFFIX))
+	) {
+		const status = event.request.method === 'GET' || event.request.method === 'HEAD' ? 301 : 308;
+		throw redirect(status, `https://${CANONICAL_HOST}${event.url.pathname}${event.url.search}`, {
+			external: [`https://${CANONICAL_HOST}`]
+		});
 	}
 
 	event.locals.activePeriod = null;

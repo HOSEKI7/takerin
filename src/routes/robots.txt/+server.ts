@@ -4,9 +4,11 @@ export async function GET() {
 	const content = `# Takerin robots.txt
 User-agent: *
 Allow: /
+Allow: /kalkulator
 Allow: /blog
-Allow: /auth/login
-Allow: /auth/register
+Allow: /tentang
+Allow: /privacy
+Allow: /terms
 Allow: /llms.txt
 Allow: /pricing.md
 Disallow: /admin/
@@ -19,6 +21,8 @@ Disallow: /settings
 Disallow: /onboarding
 Disallow: /offline
 Disallow: /auth/reset-password
+Disallow: /auth/two-factor
+Disallow: /auth/forgot-password
 Disallow: /auth/admin-invite/
 
 # Explicitly permit AI search and discovery bots
@@ -28,7 +32,11 @@ User-agent: PerplexityBot
 User-agent: Claude-SearchBot
 User-agent: meta-webindexer
 Allow: /
+Allow: /kalkulator
 Allow: /blog
+Allow: /tentang
+Allow: /privacy
+Allow: /terms
 Allow: /llms.txt
 Allow: /pricing.md
 Disallow: /admin/
@@ -40,6 +48,10 @@ Disallow: /history
 Disallow: /settings
 Disallow: /onboarding
 Disallow: /offline
+Disallow: /auth/reset-password
+Disallow: /auth/two-factor
+Disallow: /auth/forgot-password
+Disallow: /auth/admin-invite/
 
 Sitemap: https://takerin.my.id/sitemap.xml`;
 

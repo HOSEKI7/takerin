@@ -1,7 +1,8 @@
 ---
 title: "Kenapa Mencatat Pengeluaran Saja Nggak Cukup?"
 slug: "kenapa-mencatat-pengeluaran-saja-nggak-cukup"
-excerpt: "Sudah rajin catat pengeluaran setiap hari tapi uang tetap habis? Temukan alasan kenapa mencatat tanpa takaran jatah di awal tidak akan mengubah kondisi finansialmu."
+excerpt: "Rajin catat pengeluaran setiap hari tapi uang tetap habis? Ketahui alasan mengapa mencatat tanpa takaran di awal tidak mengubah kondisi finansialmu."
+image: "https://takerin.my.id/brand/og-image.png"
 date: "2026-10-22"
 author: "Tim Finansial Takerin"
 targetKeyword: "catat pengeluaran"
@@ -29,7 +30,7 @@ Penyesalan di akhir bulan tidak mengembalikan saldo yang sudah raib.
 | :--- | :--- | :--- |
 | **Fungsi Utama** | Melacak masa lalu (*History tracking*) | Memandu keputusan belanja sekarang (*Real-time budget control*) |
 | **Waktu Pengecekan** | Malam hari setelah uang dibelanjakan | Sebelum melakukan pembayaran di kasir/aplikasi |
-| **Target Akhir** | Mengetahui nominal uang yang terbuang | Mengamankan tabungan dan saldo kategori tetap aman |
+| **Target Akhir** | Mengetahui nominal uang yang terbuang | Mengamankan Kategori Tabungan dan menjaga Saldo Kategori tetap positif |
 
 ## 3 Kelemahan Mencatat Pengeluaran Tanpa Jatah di Awal
 
@@ -46,14 +47,14 @@ Saat kamu sedang berdiri di depan kasir atau membuka menu aplikasi pesan makanan
 
 Untuk memutus siklus ini, kamu perlu membalik cara pandangmu:
 
-1. **Tentukan Batas Takaran Sejak Hari Pertama Gajian**  
-   Bagi seluruh pemasukan bulanan ke dalam persentase kategori yang jelas (misalnya: Kebutuhan Pokok, Tabungan, Transportasi, dan Gaya Hidup). Total semua kategori harus pas 100%.
+1. **Tentukan Batas Takaran Sejak Tanggal Gajian**  
+   Bagi seluruh Pemasukan Bulanan ke dalam persentase Kategori yang jelas (misalnya: Kebutuhan Pokok, Kategori Tabungan, Transportasi, dan Gaya Hidup). Total semua Kategori harus pas 100%.
 
 2. **Gunakan Batasan Sebagai Lampu Lalu Lintas**  
-   Setiap kali hendak mengeluarkan uang, kamu cukup mengecek sisa saldo kategori tersebut. Jika jatah kategori masih tersedia, belanjalah dengan tenang tanpa rasa bersalah. Jika jatahnya menipis, kamu tahu sudah saatnya mengerem.
+   Setiap kali hendak mengeluarkan uang, kamu cukup mengecek Saldo Kategori tersebut. Jika jatah Kategori masih tersedia, belanjalah dengan tenang tanpa rasa bersalah. Jika jatahnya menipis, kamu tahu sudah saatnya mengerem.
 
 3. **Catat Pengeluaran untuk Memantau Takaran, Bukan Demi Riwayat Semata**  
-   Aktivitas mencatat pengeluaran kini memiliki tujuan konkret: mengurangi saldo jatah kategori secara real-time agar kamu selalu tahu posisi keuanganmu setiap hari.
+   Aktivitas mencatat Pengeluaran kini memiliki tujuan konkret: mengurangi Saldo Kategori secara real-time agar kamu selalu tahu posisi keuanganmu setiap hari.
 
 ## Kemudahan Bersama Takerin
 
@@ -65,4 +66,4 @@ Kamu tidak perlu lagi cemas menatap akhir bulan dengan rasa bersalah. Setiap rup
 
 Tinggalkan cara lama yang melelahkan. Ubah rutinitas mencatat pasif menjadi pengelolaan takaran yang proaktif bersama Takerin.
 
-[Mulai gunakan Takerin gratis sekarang](/auth/register) dan rasakan ketenangan finansial yang sebenarnya!
+Coba hitung rasio idealmu lewat [Kalkulator Takaran Gaji](/kalkulator) dan baca juga panduan [Cara Atur Gaji Bulanan Biar Nggak Boncos](/blog/cara-atur-gaji-bulanan-biar-nggak-boncos). [Mulai gunakan Takerin gratis sekarang](/auth/register) dan rasakan ketenangan finansial yang sebenarnya!

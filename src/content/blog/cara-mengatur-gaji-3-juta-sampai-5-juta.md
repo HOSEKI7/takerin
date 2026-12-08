@@ -1,7 +1,7 @@
 ---
-title: "Cara Mengatur Gaji 3–5 Juta untuk Pemula dengan Sistem Takaran"
+title: "Cara Mengatur Gaji 3–5 Juta untuk Pemula"
 slug: "cara-mengatur-gaji-3-juta-sampai-5-juta"
-excerpt: "Panduan praktis cara mengatur gaji 3 juta hingga 5 juta untuk pemula dan pekerja UMR. Lengkap dengan simulasi tabel alokasi persentase takaran agar tetap bisa menabung dan hidup tenang."
+excerpt: "Panduan praktis cara mengatur gaji 3–5 juta untuk pemula dan pekerja UMR, lengkap dengan simulasi alokasi persentase takaran agar tetap rutin menabung."
 date: "2026-10-26"
 author: "Tim Finansial Takerin"
 targetKeyword: "cara mengatur gaji 3 juta"
@@ -20,7 +20,7 @@ Jawabannya: **Sangat bisa.** Kunci keberhasilan mengelola gaji 3 sampai 5 juta b
 
 Berikut adalah contoh pembagian takaran seimbang 100% yang realistis untuk gaya hidup pekerja di kota-kota Indonesia:
 
-| Kategori Takaran | Porsi (%) | Simulasi Gaji Rp 3.000.000 | Simulasi Gaji Rp 5.000.000 | Peruntukan Pos Belanja |
+| Kategori Takaran | Porsi (%) | Simulasi Gaji Rp 3.000.000 | Simulasi Gaji Rp 5.000.000 | Peruntukan Kategori |
 | :--- | :--- | :--- | :--- | :--- |
 | **Kebutuhan Pokok & Makan** | 55% | Rp 1.650.000 | Rp 2.750.000 | Makan sehari-hari, kos/kontrakan, galon, beras |
 | **Transportasi & Tagihan** | 15% | Rp 450.000 | Rp 750.000 | Bensin, transportasi umum, kuota internet, listrik |
@@ -40,10 +40,10 @@ Kesalahan paling umum pekerja berpenghasilan 3–5 juta adalah mencampur uang ma
 Jika kamu merantau, carilah kamar kos atau kontrakan dengan harga sewa yang tidak melebihi sepertiga dari penghasilan bulananmu. Kamar yang terlalu mahal di awal karier akan memangkas jatah tabunganmu secara drastis.
 
 ### 4. Gunakan Alat Bantu Pengingat Ramah
-Jangan mengandalkan ingatan atau buku catatan kertas yang mudah hilang. Gunakan aplikasi web gratis seperti [Takerin](/) untuk memantau sisa saldo takaran setiap kali kamu selesai melakukan transaksi dalam hitungan detik.
+Jangan mengandalkan ingatan atau buku catatan kertas yang mudah hilang. Gunakan aplikasi web gratis seperti [Takerin](/) untuk memantau Saldo Kategori setiap kali kamu mencatat pengeluaran dalam hitungan detik.
 
 ## Kesimpulan
 
 Gaji 3 sampai 5 juta bukanlah halangan untuk membangun masa depan finansial yang sehat. Dengan formula takaran yang pas dan disiplin mengunci 100% alokasi di awal bulan, kamu bisa menikmati hasil kerjamu tanpa dihantui rasa bersalah.
 
-Mulai takar pemasukan bulananmu hari ini bersama [Takerin — 100% Gratis Selamanya Tanpa Iklan](/auth/register)!
+Kamu juga bisa langsung menyimulasikan alokasi gajimu di [Kalkulator Takaran Gaji](/kalkulator) atau mempelajari cara kerjanya di [halaman Tentang Takerin](/tentang). Mulai takar Pemasukan Bulananmu hari ini bersama [Takerin — 100% Gratis Selamanya Tanpa Iklan](/auth/register)!

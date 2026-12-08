@@ -614,4 +614,67 @@ describe('Server Hooks & Route Protection', () => {
 		expect(response.status).toBe(200);
 		expect(mockResolve).toHaveBeenCalled();
 	});
+
+	it('redirects www, pages.dev, and preview subdomains to canonical takerin.my.id host', async () => {
+		const redirectCases = [
+			{
+				method: 'GET',
+				url: 'https://www.takerin.my.id/blog/tips-hemat-anak-kos?ref=share',
+				expectedStatus: 301,
+				expectedLocation: 'https://takerin.my.id/blog/tips-hemat-anak-kos?ref=share'
+			},
+			{
+				method: 'GET',
+				url: 'https://takerin.pages.dev/kalkulator',
+				expectedStatus: 301,
+				expectedLocation: 'https://takerin.my.id/kalkulator'
+			},
+			{
+				method: 'GET',
+				url: 'https://abc123.takerin.pages.dev/auth/login',
+				expectedStatus: 301,
+				expectedLocation: 'https://takerin.my.id/auth/login'
+			},
+			{
+				method: 'POST',
+				url: 'https://takerin.pages.dev/api/auth/sign-in',
+				expectedStatus: 308,
+				expectedLocation: 'https://takerin.my.id/api/auth/sign-in'
+			}
+		];
+
+		for (const item of redirectCases) {
+			const mockEvent = {
+				url: new URL(item.url),
+				request: new Request(item.url, { method: item.method }),
+				platform: { env: { DB: {} as unknown as D1Database } },
+				locals: {} as App.Locals
+			} as unknown as RequestEvent;
+
+			const mockResolve = vi.fn().mockResolvedValue(new Response('OK'));
+
+			await expect(handle({ event: mockEvent, resolve: mockResolve })).rejects.toMatchObject({
+				status: item.expectedStatus,
+				location: item.expectedLocation
+			});
+			expect(mockResolve).not.toHaveBeenCalled();
+		}
+	});
+
+	it('does not redirect requests on canonical takerin.my.id host', async () => {
+		mockGetSession.mockResolvedValue(null);
+
+		const mockEvent = {
+			url: new URL('https://takerin.my.id/auth/login'),
+			request: new Request('https://takerin.my.id/auth/login'),
+			platform: { env: { DB: {} as unknown as D1Database } },
+			locals: {} as App.Locals
+		} as unknown as RequestEvent;
+
+		const mockResolve = vi.fn().mockResolvedValue(new Response('OK'));
+
+		const response = await handle({ event: mockEvent, resolve: mockResolve });
+		expect(response.status).toBe(200);
+		expect(mockResolve).toHaveBeenCalled();
+	});
 });

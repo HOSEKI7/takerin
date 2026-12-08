@@ -36,6 +36,11 @@
 	});
 </script>
 
+<svelte:head>
+	<title>{t('auth.adminInvite.title')} — Takerin</title>
+	<meta name="robots" content="noindex, nofollow" />
+</svelte:head>
+
 <div
 	class="flex min-h-screen flex-col bg-paper font-sans text-charcoal transition-colors dark:bg-dark-surface dark:text-linen-mist"
 >

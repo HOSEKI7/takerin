@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Button, BrandLogo, ThemeToggle } from '#lib';
+	import Button from './Button.svelte';
+	import BrandLogo from './BrandLogo.svelte';
+	import ThemeToggle from './ThemeToggle.svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Menu01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 
@@ -24,16 +26,19 @@
 		{ label: 'Masalah', href: '#masalah' },
 		{ label: 'Fitur', href: '#fitur' },
 		{ label: 'Cara Kerja', href: '#cara-kerja' },
+		{ label: 'Kalkulator', href: resolve('/kalkulator') },
 		{ label: 'Blog', href: resolve('/blog') },
 		{ label: 'Tanya Jawab', href: '#faq' }
 	];
 
-	const blogNavLinks = [
+	const publicPageNavLinks = [
 		{ label: 'Beranda', href: resolve('/') },
-		{ label: 'Blog', href: resolve('/blog') }
+		{ label: 'Kalkulator', href: resolve('/kalkulator') },
+		{ label: 'Blog', href: resolve('/blog') },
+		{ label: 'Tentang', href: resolve('/tentang') }
 	];
 
-	const navLinks = $derived(isLandingPage ? landingNavLinks : blogNavLinks);
+	const navLinks = $derived(isLandingPage ? landingNavLinks : publicPageNavLinks);
 
 	function isLinkActive(href: string): boolean {
 		if (isLandingPage) {
@@ -41,6 +46,12 @@
 		}
 		if (href === resolve('/blog')) {
 			return currentPath.startsWith('/blog');
+		}
+		if (href === resolve('/kalkulator')) {
+			return currentPath.startsWith('/kalkulator');
+		}
+		if (href === resolve('/tentang')) {
+			return currentPath.startsWith('/tentang');
 		}
 		if (href === resolve('/')) {
 			return currentPath === '/';

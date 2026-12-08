@@ -3,7 +3,12 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '#lib/i18n/index.js';
-	import { Button, BrandLogo, Badge, SupportMascot, PublicNavbar } from '#lib';
+	import Button from '#lib/components/Button.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import SupportMascot from '#lib/components/SupportMascot.svelte';
+	import PublicNavbar from '#lib/components/PublicNavbar.svelte';
+	import PublicFooter from '#lib/components/PublicFooter.svelte';
+	import type { PageData } from './$types';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		SparklesIcon,
@@ -11,51 +16,77 @@
 		ArrowDown01Icon,
 		CheckmarkCircle02Icon,
 		Cancel01Icon,
-		Shield01Icon,
-		GithubIcon,
 		Wallet02Icon,
 		PiggyBankIcon,
-		AlertCircleIcon
+		AlertCircleIcon,
+		BookOpen01Icon,
+		Clock01Icon
 	} from '@hugeicons/core-free-icons';
 
-	const navLinks = [
-		{ label: 'Masalah', href: '#masalah' },
-		{ label: 'Fitur', href: '#fitur' },
-		{ label: 'Cara Kerja', href: '#cara-kerja' },
-		{ label: 'Blog', href: '/blog' },
-		{ label: 'Tanya Jawab', href: '#faq' }
-	];
+	let { data }: { data: PageData } = $props();
 
 	let showDeletedBanner = $state(true);
 	const isAccountDeleted = $derived(
 		browser && page.url.searchParams.get('deleted') === 'true' && showDeletedBanner
 	);
 
-	const softwareApplicationSchema = {
+	const entityGraphSchema = {
 		'@context': 'https://schema.org',
-		'@type': 'SoftwareApplication',
-		name: 'Takerin',
-		alternateName: ['Takerin App', 'Aplikasi Takerin', 'Takerin Finansial'],
-		applicationCategory: 'FinanceApplication',
-		applicationSubCategory: 'Budgeting & Expense Tracking',
-		operatingSystem: 'All',
-		offers: {
-			'@type': 'Offer',
-			price: '0',
-			priceCurrency: 'IDR'
-		},
-		description:
-			'Aplikasi web gratis untuk membagi gaji bulanan ke dalam takaran jatah per kategori dan mencatat pengeluaran harian.',
-		url: 'https://takerin.my.id',
-		sameAs: ['https://github.com/HOSEKI7/takerin'],
-		inLanguage: 'id',
-		author: {
-			'@type': 'Organization',
-			name: 'Takerin',
-			url: 'https://takerin.my.id',
-			sameAs: ['https://github.com/HOSEKI7/takerin'],
-			logo: 'https://takerin.my.id/brand/og-image.png'
-		}
+		'@graph': [
+			{
+				'@type': 'Organization',
+				'@id': 'https://takerin.my.id/#organization',
+				name: 'Takerin',
+				alternateName: ['Takerin App', 'Aplikasi Takerin', 'Takerin Finansial'],
+				url: 'https://takerin.my.id',
+				sameAs: ['https://github.com/HOSEKI7/takerin'],
+				logo: {
+					'@type': 'ImageObject',
+					url: 'https://takerin.my.id/brand/takerin-logo.webp',
+					width: 1024,
+					height: 1024
+				},
+				founder: {
+					'@type': 'Person',
+					name: 'Farid Zahran',
+					alternateName: 'HOSEKI7',
+					url: 'https://github.com/HOSEKI7'
+				}
+			},
+			{
+				'@type': 'WebSite',
+				'@id': 'https://takerin.my.id/#website',
+				name: 'Takerin',
+				alternateName: ['Takerin App', 'Aplikasi Takerin', 'Takerin Finansial'],
+				url: 'https://takerin.my.id',
+				description:
+					'Aplikasi web gratis untuk membagi gaji bulanan ke dalam takaran jatah per kategori dan mencatat pengeluaran harian.',
+				inLanguage: 'id',
+				publisher: { '@id': 'https://takerin.my.id/#organization' }
+			},
+			{
+				'@type': 'SoftwareApplication',
+				'@id': 'https://takerin.my.id/#webapp',
+				name: 'Takerin',
+				alternateName: ['Takerin App', 'Aplikasi Takerin', 'Takerin Finansial'],
+				applicationCategory: 'FinanceApplication',
+				applicationSubCategory: 'Budgeting & Expense Tracking',
+				operatingSystem: 'Web, Android, iOS',
+				offers: {
+					'@type': 'Offer',
+					price: '0',
+					priceCurrency: 'IDR'
+				},
+				screenshot: 'https://takerin.my.id/brand/og-image.png',
+				description:
+					'Aplikasi web gratis untuk membagi gaji bulanan ke dalam takaran jatah per kategori dan mencatat pengeluaran harian.',
+				url: 'https://takerin.my.id',
+				sameAs: ['https://github.com/HOSEKI7/takerin'],
+				inLanguage: 'id',
+				author: { '@id': 'https://takerin.my.id/#organization' },
+				publisher: { '@id': 'https://takerin.my.id/#organization' }
+			}
+		]
 	};
 
 	const problemComparisons = [
@@ -81,17 +112,17 @@
 		{
 			number: 1,
 			title: 'Set Pemasukan',
-			desc: 'Masukkan total gaji pokok atau pendapatan bulanan yang kamu terima saat gajian.'
+			desc: 'Masukkan semua Sumber Pemasukan (gaji, freelance, atau usaha) hingga membentuk Pemasukan Bulanan pada Tanggal Gajianmu.'
 		},
 		{
 			number: 2,
 			title: 'Atur Kategori',
-			desc: 'Bagi gaji ke dalam kategori (makan, tabungan, tempat tinggal, transportasi) dengan persentase yang pas 100%.'
+			desc: 'Alokasikan Pemasukan Bulanan ke dalam berbagai Kategori (makan, Kategori Tabungan, tempat tinggal, transportasi) dengan total pas 100%.'
 		},
 		{
 			number: 3,
 			title: 'Catat Pengeluaran',
-			desc: 'Catat pengeluaran harianmu dalam hitungan detik dan pantau jatah sisa saldo tetap aman sepanjang bulan.'
+			desc: 'Catat Pengeluaran harianmu dalam hitungan detik dan pantau Saldo Kategori tetap aman sepanjang Periode Bulan.'
 		}
 	];
 
@@ -110,7 +141,7 @@
 		},
 		{
 			q: 'Bagaimana jika ingin menambah atau mengubah kategori di tengah bulan?',
-			a: 'Kamu bebas mengubah nama dan persentase kapan pun. Jika menambah kategori baru, persentase kategori lain disesuaikan agar total selalu 100%. Bila kategori dihapus, saldo terpakai tetap tercatat aman sebagai kategori sementara hingga bulan berakhir.'
+			a: 'Kamu bebas mengubah nama dan persentase kapan pun. Jika menambah Kategori baru, persentase Kategori lain disesuaikan agar total selalu 100%. Bila Kategori dihapus di tengah Periode Bulan, Kategori tersebut berstatus Dibekukan (Frozen) sehingga saldo terpakai tetap tercatat aman hingga Periode Bulan berakhir.'
 		},
 		{
 			q: 'Apakah Takerin benar-benar gratis dan aman?',
@@ -118,7 +149,7 @@
 		},
 		{
 			q: 'Bagaimana cara mulai atur pengeluaran dan catat keuangan dengan Takerin?',
-			a: 'Cukup buat akun gratis, masukkan nominal gaji bulananmu, tentukan persentase kategori sesuai prioritas hidupmu, dan mulai catat pengeluaran harian dengan mudah lewat ponsel atau laptop.'
+			a: 'Cukup buat akun gratis, atur Tanggal Gajian dan Sumber Pemasukanmu saat Onboarding, pilih Template Kategori sesuai prioritas hidupmu, lalu catat Pengeluaran harian lewat ponsel atau laptop.'
 		}
 	];
 
@@ -135,38 +166,11 @@
 		}))
 	};
 
-	const webSiteSchema = {
-		'@context': 'https://schema.org',
-		'@type': 'WebSite',
-		name: 'Takerin',
-		alternateName: ['Takerin App', 'Aplikasi Takerin', 'Takerin Finansial'],
-		url: 'https://takerin.my.id',
-		sameAs: ['https://github.com/HOSEKI7/takerin'],
-		description:
-			'Aplikasi web gratis untuk membagi gaji bulanan ke dalam takaran jatah per kategori dan mencatat pengeluaran harian.',
-		inLanguage: 'id',
-		publisher: {
-			'@type': 'Organization',
-			name: 'Takerin',
-			url: 'https://takerin.my.id',
-			sameAs: ['https://github.com/HOSEKI7/takerin'],
-			logo: {
-				'@type': 'ImageObject',
-				url: 'https://takerin.my.id/brand/takerin-logo.webp'
-			}
-		}
-	};
-
-	const jsonLdSoftwareApp =
-		`<script type="application/ld+json">${JSON.stringify(softwareApplicationSchema)}` +
-		'</' +
-		'script>';
+	const jsonLdEntityGraph =
+		`<script type="application/ld+json">${JSON.stringify(entityGraphSchema)}` + '</' + 'script>';
 
 	const jsonLdFaq =
 		`<script type="application/ld+json">${JSON.stringify(faqPageSchema)}` + '</' + 'script>';
-
-	const jsonLdWebSite =
-		`<script type="application/ld+json">${JSON.stringify(webSiteSchema)}` + '</' + 'script>';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -213,11 +217,9 @@
 
 	<!-- JSON-LD Structured Data -->
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html jsonLdSoftwareApp}
+	{@html jsonLdEntityGraph}
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 	{@html jsonLdFaq}
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html jsonLdWebSite}
 </svelte:head>
 
 <div
@@ -274,10 +276,11 @@
 							Takerin gajimu, tenangin bulanmu.
 						</h1>
 
-						<!-- Element 3: Subtext (Max 20 words) -->
+						<!-- Element 3: Subtext -->
 						<p class="max-w-xl text-lg text-charcoal sm:text-xl dark:text-fog">
-							Bagi gaji ke jatah kategori berbasis persentase, catat pengeluaran harian, dan jaga
-							saldo tetap aman sampai akhir bulan.
+							<strong>Takerin</strong> adalah aplikasi web gratis untuk membagi gaji ke jatah kategori
+							berbasis persentase, mencatat pengeluaran harian, dan menjaga saldo tetap aman hingga akhir
+							bulan.
 						</p>
 
 						<!-- Element 4: CTAs -->
@@ -288,9 +291,9 @@
 									<HugeiconsIcon icon={ArrowRight01Icon} size={18} />
 								</Button>
 							</a>
-							<a href="#cara-kerja">
+							<a href={resolve('/kalkulator')}>
 								<Button variant="secondary" size="lg" class="w-full sm:w-auto">
-									Pelajari Cara Kerja
+									Coba Kalkulator Gaji
 								</Button>
 							</a>
 						</div>
@@ -541,8 +544,8 @@
 								Pencatatan Cepat & Sederhana
 							</h3>
 							<p class="mt-2.5 text-sm leading-relaxed text-charcoal dark:text-fog">
-								Catat pengeluaran cukup dengan nama dan nominal. Sisa saldo langsung terhitung
-								secara otomatis tanpa navigasi rumit.
+								Catat Pengeluaran cukup dengan nama, nominal, dan Kategori. Saldo Kategori langsung
+								terhitung secara otomatis tanpa navigasi rumit.
 							</p>
 						</div>
 
@@ -637,11 +640,110 @@
 						</div>
 					{/each}
 				</div>
+
+				<!-- Direct Entity Definition & Public Calculator Hook -->
+				<div
+					class="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-forest-ink/15 bg-paper p-6 sm:flex-row sm:items-center sm:p-8 dark:border-dark-border dark:bg-dark-card"
+				>
+					<div class="max-w-2xl space-y-2">
+						<h3 class="font-display text-xl font-bold text-forest-ink dark:text-paper">
+							Apa itu Takerin?
+						</h3>
+						<p class="text-sm leading-relaxed text-charcoal dark:text-fog">
+							<strong>Takerin</strong> (berasal dari kata <em>&ldquo;takarkan&rdquo;</em>) adalah
+							aplikasi pengatur keuangan pribadi &amp; PWA gratis tanpa iklan dan tanpa
+							menghubungkan rekening bank. Cocok untuk karyawan bergaji tetap, pekerja UMR, anak
+							kos, maupun freelancer yang ingin setiap rupiah punya jatah sejak Tanggal Gajian.
+						</p>
+					</div>
+					<div class="flex shrink-0 flex-wrap gap-3">
+						<a href={resolve('/kalkulator')}>
+							<Button variant="primary" size="md">Simulasi Gaji Sekarang</Button>
+						</a>
+						<a href={resolve('/tentang')}>
+							<Button variant="secondary" size="md">Tentang Takerin</Button>
+						</a>
+					</div>
+				</div>
 			</div>
 		</section>
 
-		<!-- Section 5: FAQ Section (Pertanyaan Umum - NO EYEBROW) -->
-		<section id="faq" class="py-16 sm:py-20 lg:py-24">
+		<!-- Section 4.5: Panduan & Artikel Finansial Terbaru (Internal Link Discovery) -->
+		<section class="py-16 sm:py-20">
+			<div class="mx-auto max-w-6xl px-4 sm:px-6">
+				<div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+					<div>
+						<h2
+							class="font-display text-3xl font-extrabold tracking-tight text-forest-ink sm:text-4xl dark:text-paper"
+						>
+							Panduan &amp; Strategi Mengatur Gaji
+						</h2>
+						<p class="mt-2 max-w-2xl text-base text-charcoal dark:text-fog">
+							Pelajari cara membagi gaji 3–5 juta, tips hemat anak kos, hingga perbandingan metode
+							50/30/20 bersama tim edukasi Takerin.
+						</p>
+					</div>
+					<a
+						href={resolve('/blog')}
+						class="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-forest-ink underline underline-offset-4 hover:opacity-80 dark:text-lime-voltage"
+					>
+						<HugeiconsIcon icon={BookOpen01Icon} size={16} />
+						<span>Lihat Semua Artikel</span>
+					</a>
+				</div>
+
+				<div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+					{#each data.posts as post (post.slug)}
+						<article
+							class="flex flex-col justify-between rounded-2xl border border-fog bg-paper p-6 transition-colors hover:border-forest-ink/30 dark:border-dark-border dark:bg-dark-card dark:hover:border-lime-voltage/40"
+						>
+							<div>
+								<div
+									class="flex items-center justify-between gap-2 text-xs text-slate dark:text-pebble"
+								>
+									<span>{post.targetKeyword ?? 'Tips Finansial'}</span>
+									<span class="inline-flex items-center gap-1">
+										<HugeiconsIcon icon={Clock01Icon} size={12} />
+										{post.readingTime}
+									</span>
+								</div>
+								<h3
+									class="mt-3 font-display text-lg leading-snug font-bold text-obsidian dark:text-paper"
+								>
+									<a
+										href={resolve('/blog/[slug]', { slug: post.slug })}
+										class="hover:text-forest-ink dark:hover:text-lime-voltage"
+									>
+										{post.title}
+									</a>
+								</h3>
+								<p class="mt-2 line-clamp-3 text-sm leading-relaxed text-charcoal dark:text-fog">
+									{post.excerpt}
+								</p>
+							</div>
+							<div
+								class="mt-5 flex items-center justify-between border-t border-fog pt-3 text-xs dark:border-dark-border"
+							>
+								<span class="text-slate dark:text-pebble">{post.formattedDate}</span>
+								<a
+									href={resolve('/blog/[slug]', { slug: post.slug })}
+									class="inline-flex items-center gap-1 font-semibold text-forest-ink hover:underline dark:text-lime-voltage"
+								>
+									<span>Baca panduan</span>
+									<HugeiconsIcon icon={ArrowRight01Icon} size={14} />
+								</a>
+							</div>
+						</article>
+					{/each}
+				</div>
+			</div>
+		</section>
+
+		<!-- Section 5: FAQ Section (Pertanyaan Umum - Open by default for full content visibility) -->
+		<section
+			id="faq"
+			class="border-t border-fog bg-fog/30 py-16 sm:py-20 lg:py-24 dark:border-dark-border dark:bg-dark-surface/50"
+		>
 			<div class="mx-auto max-w-4xl px-4 sm:px-6">
 				<div class="text-center">
 					<h2
@@ -657,6 +759,7 @@
 				<div class="mt-12 space-y-4">
 					{#each faqItems as item (item.q)}
 						<details
+							open
 							class="group rounded-2xl border border-fog bg-paper p-5 transition-colors dark:border-dark-border dark:bg-dark-card"
 						>
 							<summary
@@ -705,98 +808,7 @@
 	</main>
 
 	<!-- Section 7: Footer -->
-	<footer
-		class="border-t border-fog bg-fog/30 py-12 text-charcoal dark:border-dark-border dark:bg-dark-surface/60 dark:text-pebble"
-	>
-		<div class="mx-auto max-w-6xl px-4 sm:px-6">
-			<div class="grid grid-cols-1 gap-8 md:grid-cols-12">
-				<!-- Brand Column -->
-				<div class="space-y-4 md:col-span-5">
-					<BrandLogo href="/" size="md" />
-					<p class="text-sm text-slate dark:text-pebble">
-						Takerin gajimu, tenangin bulanmu. Aplikasi pencatat keuangan dan pembagi jatah gaji
-						bulanan gratis berbasis persentase.
-					</p>
-					<div class="flex items-center gap-3 text-xs text-slate dark:text-pebble">
-						<HugeiconsIcon
-							icon={Shield01Icon}
-							size={16}
-							class="text-spruce dark:text-lime-voltage"
-						/>
-						<span>Privasi terjaga · Data terenkripsi</span>
-					</div>
-				</div>
-
-				<!-- Navigation Links -->
-				<div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
-					<div>
-						<h3
-							class="text-xs font-semibold tracking-wider text-obsidian uppercase dark:text-paper"
-						>
-							Navigasi
-						</h3>
-						<ul class="mt-3 space-y-2 text-sm">
-							{#each navLinks as link (link.href)}
-								<li>
-									<a href={link.href} class="hover:text-forest-ink dark:hover:text-lime-voltage">
-										{link.label}
-									</a>
-								</li>
-							{/each}
-						</ul>
-					</div>
-
-					<div>
-						<h3
-							class="text-xs font-semibold tracking-wider text-obsidian uppercase dark:text-paper"
-						>
-							Legal & Privasi
-						</h3>
-						<ul class="mt-3 space-y-2 text-sm">
-							<li>
-								<a href="#faq" class="hover:text-forest-ink dark:hover:text-lime-voltage">
-									Kebijakan Privasi
-								</a>
-							</li>
-							<li>
-								<a href="#faq" class="hover:text-forest-ink dark:hover:text-lime-voltage">
-									Syarat & Ketentuan
-								</a>
-							</li>
-						</ul>
-					</div>
-
-					<div>
-						<h3
-							class="text-xs font-semibold tracking-wider text-obsidian uppercase dark:text-paper"
-						>
-							Komunitas
-						</h3>
-						<ul class="mt-3 space-y-2 text-sm">
-							<li>
-								<a
-									href="https://github.com/HOSEKI7/takerin"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="inline-flex items-center gap-1.5 hover:text-forest-ink dark:hover:text-lime-voltage"
-								>
-									<HugeiconsIcon icon={GithubIcon} size={16} />
-									<span>GitHub</span>
-								</a>
-							</li>
-						</ul>
-					</div>
-				</div>
-			</div>
-
-			<div
-				class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-fog pt-8 text-xs text-slate sm:flex-row dark:border-dark-border dark:text-pebble"
-			>
-				<p>© 2026 Takerin. Setiap rupiah punya jatah.</p>
-				<p>Dibuat untuk pengelolaan keuangan yang lebih tenang.</p>
-			</div>
-		</div>
-	</footer>
+	<PublicFooter currentPath="/" />
 
 	<SupportMascot />
 </div>

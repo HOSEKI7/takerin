@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button, BrandLogo, Badge, PublicNavbar } from '#lib';
+	import Button from '#lib/components/Button.svelte';
+	import Badge from '#lib/components/Badge.svelte';
+	import PublicNavbar from '#lib/components/PublicNavbar.svelte';
+	import PublicFooter from '#lib/components/PublicFooter.svelte';
 	import { formatBlogDate } from '#lib/blog';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -20,6 +23,8 @@
 		headline: data.post.title,
 		description: data.post.excerpt,
 		datePublished: data.post.date,
+		dateModified: data.post.date,
+		inLanguage: 'id',
 		image: data.post.image ?? 'https://takerin.my.id/brand/og-image.png',
 		author: {
 			'@type': 'Organization',
@@ -66,6 +71,12 @@
 		]
 	});
 
+	const pageTitle = $derived(
+		`${data.post.title} — Blog Takerin`.length <= 60
+			? `${data.post.title} — Blog Takerin`
+			: `${data.post.title} — Takerin`
+	);
+
 	const jsonLdArticle = $derived(
 		`<script type="application/ld+json">${JSON.stringify(articleSchema)}` + '</' + 'script>'
 	);
@@ -76,7 +87,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.post.title} — Blog Takerin</title>
+	<title>{pageTitle}</title>
 	<meta name="description" content={data.post.excerpt} />
 	<meta
 		name="keywords"
@@ -211,8 +222,14 @@
 						</Button>
 					</a>
 					<a
-						href={resolve('/')}
+						href={resolve('/kalkulator')}
 						class="text-center text-sm font-semibold text-forest-ink underline hover:opacity-80 dark:text-lime-voltage"
+					>
+						Simulasi di Kalkulator Gaji
+					</a>
+					<a
+						href={resolve('/')}
+						class="text-center text-sm font-medium text-slate underline hover:text-forest-ink dark:text-pebble dark:hover:text-lime-voltage"
 					>
 						Lihat Semua Fitur
 					</a>
@@ -233,30 +250,5 @@
 	</main>
 
 	<!-- Footer -->
-	<footer class="border-t border-fog bg-paper py-12 dark:border-dark-border dark:bg-dark-surface">
-		<div class="mx-auto max-w-6xl px-4 sm:px-6">
-			<div class="flex flex-col items-center justify-between gap-6 sm:flex-row">
-				<BrandLogo href="/" size="sm" />
-				<div class="flex items-center gap-6 text-xs text-slate dark:text-pebble">
-					<a href={resolve('/')} class="hover:text-forest-ink dark:hover:text-lime-voltage"
-						>Beranda</a
-					>
-					<a href={resolve('/blog')} class="hover:text-forest-ink dark:hover:text-lime-voltage"
-						>Blog</a
-					>
-					<a
-						href={resolve('/auth/register')}
-						class="hover:text-forest-ink dark:hover:text-lime-voltage">Daftar</a
-					>
-					<a
-						href={resolve('/auth/login')}
-						class="hover:text-forest-ink dark:hover:text-lime-voltage">Masuk</a
-					>
-				</div>
-				<p class="text-xs text-slate dark:text-pebble">
-					© 2026 Takerin. Setiap rupiah punya jatah.
-				</p>
-			</div>
-		</div>
-	</footer>
+	<PublicFooter currentPath={`/blog/${data.post.slug}`} />
 </div>

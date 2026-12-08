@@ -165,6 +165,7 @@
 <svelte:head>
 	<title>{t('auth.forgotPassword.title')} — Takerin</title>
 	<meta name="description" content={t('auth.forgotPassword.subtitle')} />
+	<meta name="robots" content="noindex, follow" />
 	<link rel="canonical" href="https://takerin.my.id/auth/forgot-password" />
 
 	<!-- Open Graph -->
