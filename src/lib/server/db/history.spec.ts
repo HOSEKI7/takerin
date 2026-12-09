@@ -2,7 +2,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from './index';
 import { user, monthlyPeriod, category, expense, incomeSource } from './schema';
-import { getCompletedPeriods, getCompletedPeriodDetail, getCompletedCategoryDetail, savePeriodAiSummary } from './history';
+import {
+	getCompletedPeriods,
+	getCompletedPeriodDetail,
+	getCompletedCategoryDetail,
+	savePeriodAiSummary
+} from './history';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -17,6 +22,8 @@ describe('History D1 Database Operations (Seam 2)', () => {
 		db = getDb(proxy.env.DB);
 
 		// Clean up tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS admin_invitations;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS expense;');
@@ -642,12 +649,7 @@ describe('History D1 Database Operations (Seam 2)', () => {
 		});
 
 		it('returns completed category detail and period info with correct calculations', async () => {
-			const res = await getCompletedCategoryDetail(
-				proxy.env.DB,
-				testUserId,
-				periodId,
-				catId
-			);
+			const res = await getCompletedCategoryDetail(proxy.env.DB, testUserId, periodId, catId);
 
 			expect(res).not.toBeNull();
 			expect(res?.period).toEqual({

@@ -5,6 +5,8 @@
 	import ContentHeader from '#lib/components/ContentHeader.svelte';
 	import IncomeConfirmationModal from '#lib/components/IncomeConfirmationModal.svelte';
 	import ReviewFeedbackModal from '#lib/components/ReviewFeedbackModal.svelte';
+	import { showFlashToast } from '#lib/notifications/toast.js';
+	import type { FlashToastPayload } from '#lib/notifications/types.js';
 	import { authClient } from '#lib/auth-client.js';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -27,6 +29,15 @@
 	let isFeedbackModalOpen = $state(false);
 	let hasDismissedThisSession = $state(false);
 	let hasSubmittedFeedbackLocally = $state(false);
+	let lastShownFlash: FlashToastPayload | null = null;
+
+	$effect(() => {
+		const flash = data.canUseNotifications ? data.flashToast : null;
+		if (flash && flash !== lastShownFlash) {
+			lastShownFlash = flash;
+			showFlashToast(flash);
+		}
+	});
 
 	$effect(() => {
 		if (
@@ -102,7 +113,14 @@
 		/>
 
 		<!-- Mobile & Tablet Navigation (< 1024px) -->
-		<MobileNav user={data?.user} {isLoggingOut} onLogout={handleLogout} />
+		<MobileNav
+			user={data?.user}
+			{isLoggingOut}
+			onLogout={handleLogout}
+			notifications={data.notifications}
+			unreadNotificationCount={data.unreadNotificationCount}
+			showNotificationBell={Boolean(data.canUseNotifications)}
+		/>
 
 		<!-- App Content Shell with responsive desktop left padding -->
 		<div
@@ -112,7 +130,12 @@
 		>
 			<div class="app-content-shell flex min-h-screen flex-col">
 				<!-- Minimalist Content Header with Dynamic Breadcrumbs (hidden on mobile < lg) -->
-				<ContentHeader class="hidden lg:block" />
+				<ContentHeader
+					class="hidden lg:block"
+					notifications={data.notifications}
+					unreadNotificationCount={data.unreadNotificationCount}
+					showNotificationBell={Boolean(data.canUseNotifications)}
+				/>
 
 				<div class="flex-1 pb-20 lg:pb-0">
 					{@render children()}

@@ -163,6 +163,17 @@ describe('App Route Group & Centralized Layout (Issue #26)', () => {
 		expect(populatedResult.activePeriod).toEqual(mockPeriod);
 		expect(populatedResult.incomeConfirmedAt).toBeNull();
 		expect(populatedResult.incomeSources).toEqual([]);
+		expect(populatedResult.canUseNotifications).toBe(true);
+
+		const adminResult = await load({
+			locals: {
+				user: { id: 'admin-1', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+				activePeriod: null
+			},
+			platform: undefined
+		} as unknown as Parameters<typeof load>[0]);
+		expect(adminResult?.canUseNotifications).toBe(false);
+		expect(adminResult?.notifications).toEqual([]);
 	});
 
 	it('integrates IncomeConfirmationModal as blocking gate in (app)/+layout.svelte (Issue #48)', () => {
@@ -400,7 +411,8 @@ describe('App Route Group & Centralized Layout (Issue #26)', () => {
 		it('hides ContentHeader breadcrumb on mobile viewports (< lg) and adds bottom padding to app shell', () => {
 			const layoutContent = fs.readFileSync(layoutPath, 'utf-8');
 
-			expect(layoutContent).toContain('<ContentHeader class="hidden lg:block" />');
+			expect(layoutContent).toContain('<ContentHeader');
+			expect(layoutContent).toContain('class="hidden lg:block"');
 			expect(layoutContent).toContain('pb-20 lg:pb-0');
 		});
 

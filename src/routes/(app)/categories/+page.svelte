@@ -10,6 +10,7 @@
 	import { formatRupiah, formatDate } from '#lib/validation/onboarding.js';
 	import { redistributePercentage, hasCategoryChanges } from '#lib/validation/category.js';
 	import { t, getLocale } from '#lib/i18n/index.js';
+	import { notifyError, notifySuccess } from '#lib/notifications/toast.js';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		PlusSignIcon,
@@ -432,6 +433,15 @@
 				await update({ reset: false });
 				if (result.type === 'success') {
 					syncFromData();
+					notifySuccess(
+						t('notifications.toast.categoriesSavedTitle'),
+						t('notifications.toast.categoriesSavedDesc')
+					);
+				} else if (result.type === 'failure') {
+					notifyError(
+						t('notifications.toast.actionFailedTitle'),
+						(result.data?.error as string) || t('categories.saveFailed')
+					);
 				}
 			};
 		}}
@@ -544,12 +554,14 @@
 											{t('categories.allocationLabel')}:
 										</span>
 										<span
-											class="font-mono text-sm sm:text-base font-extrabold text-obsidian dark:text-paper"
+											class="font-mono text-sm font-extrabold text-obsidian sm:text-base dark:text-paper"
 										>
 											{formatRupiah(currentAllocation)}
 										</span>
 									</div>
-									<div class="flex flex-wrap items-center gap-x-2 text-xs text-slate dark:text-pebble">
+									<div
+										class="flex flex-wrap items-center gap-x-2 text-xs text-slate dark:text-pebble"
+									>
 										<div>
 											<span>{t('categories.balanceLabel')}: </span>
 											<span
@@ -576,7 +588,7 @@
 										aria-label={t('categories.stepDownAria', { name: cat.name })}
 										onclick={() => stepPercentage(cat, -1)}
 										disabled={cat.percentage <= 1}
-										class="flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
+										class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
 									>
 										<HugeiconsIcon icon={MinusSignIcon} size={14} />
 									</button>
@@ -593,7 +605,7 @@
 											aria-label={t('categories.percentageLabel')}
 											bind:value={cat.percentage}
 											required
-											class="w-full rounded-lg border border-fog bg-paper py-1 pr-4.5 pl-1.5 text-center font-mono text-xs sm:text-sm font-bold text-obsidian transition focus:border-forest-ink focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-paper"
+											class="w-full rounded-lg border border-fog bg-paper py-1 pr-4.5 pl-1.5 text-center font-mono text-xs font-bold text-obsidian transition focus:border-forest-ink focus:outline-none sm:text-sm dark:border-dark-border dark:bg-dark-surface dark:text-paper"
 										/>
 										<span
 											class="pointer-events-none absolute top-1.5 right-1.5 text-xs font-semibold text-slate dark:text-pebble"
@@ -607,7 +619,7 @@
 										aria-label={t('categories.stepUpAria', { name: cat.name })}
 										onclick={() => stepPercentage(cat, 1)}
 										disabled={cat.percentage >= 100}
-										class="flex h-8 w-8 sm:h-9 sm:w-9 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
+										class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
 									>
 										<HugeiconsIcon icon={PlusSignIcon} size={14} />
 									</button>
@@ -623,9 +635,11 @@
 									step="0.5"
 									bind:value={cat.percentage}
 									aria-label={t('categories.sliderAria', { name: cat.name })}
-									class="h-2.5 sm:h-3 w-full cursor-pointer rounded-lg bg-fog/80 accent-forest-ink transition-all dark:bg-dark-surface dark:accent-lime-voltage"
+									class="h-2.5 w-full cursor-pointer rounded-lg bg-fog/80 accent-forest-ink transition-all sm:h-3 dark:bg-dark-surface dark:accent-lime-voltage"
 								/>
-								<div class="mt-1 flex justify-between text-xs font-medium text-slate/70 dark:text-pebble/70">
+								<div
+									class="mt-1 flex justify-between text-xs font-medium text-slate/70 dark:text-pebble/70"
+								>
 									<span>1%</span>
 									<span>50%</span>
 									<span>100%</span>

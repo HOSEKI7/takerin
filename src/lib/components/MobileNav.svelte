@@ -7,6 +7,8 @@
 	import ThemeToggle from './ThemeToggle.svelte';
 	import Button from './Button.svelte';
 	import DonationModal from './DonationModal.svelte';
+	import NotificationCenter from './notifications/NotificationCenter.svelte';
+	import type { InAppNotificationDTO } from '#lib/notifications/types.js';
 	import { isRouteActive } from './DesktopSidebar.svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { lockScroll, unlockScroll } from '#lib/scroll-lock.js';
@@ -35,6 +37,9 @@
 		isLoggingOut?: boolean;
 		currentPath?: string;
 		onLogout?: () => void;
+		notifications?: InAppNotificationDTO[];
+		unreadNotificationCount?: number;
+		showNotificationBell?: boolean;
 	}
 
 	let {
@@ -42,7 +47,10 @@
 		isOpen = $bindable(false),
 		isLoggingOut = false,
 		currentPath,
-		onLogout
+		onLogout,
+		notifications = [],
+		unreadNotificationCount = 0,
+		showNotificationBell = false
 	}: Props = $props();
 
 	let isDonationModalOpen = $state(false);
@@ -220,8 +228,15 @@
 		<BrandLogo href="/(app)/dashboard" size="sm" />
 	</div>
 
-	<!-- Right: ThemeToggle & User Avatar (tap to toggle drawer) -->
-	<div class="flex items-center gap-2.5">
+	<!-- Right: NotificationBell, ThemeToggle & User Avatar (tap to toggle drawer) -->
+	<div class="flex items-center gap-1.5">
+		{#if showNotificationBell}
+			<NotificationCenter
+				{notifications}
+				unreadCount={unreadNotificationCount}
+				placement="mobile"
+			/>
+		{/if}
 		<ThemeToggle />
 		<button
 			type="button"

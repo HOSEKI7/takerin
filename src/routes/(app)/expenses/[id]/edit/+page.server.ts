@@ -7,6 +7,8 @@ import {
 	getActivePeriodCategories
 } from '#lib/server/db/expense.js';
 import { validateExpenseInput } from '#lib/validation/expense.js';
+import { evaluateExpenseNotifications } from '#lib/server/notifications/budget-evaluator.js';
+import { setFlashToastCookie } from '#lib/server/notifications/flash.js';
 
 export const load: PageServerLoad = async ({ locals, platform, params }) => {
 	if (!locals.user) {
@@ -50,7 +52,7 @@ export const load: PageServerLoad = async ({ locals, platform, params }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, params, request }) => {
+	default: async ({ locals, platform, params, request, cookies }) => {
 		if (!locals.user) {
 			throw redirect(303, '/auth/login');
 		}
@@ -107,6 +109,16 @@ export const actions: Actions = {
 			time: validation.data.time,
 			notes: validation.data.notes
 		});
+
+		const notifResult = await evaluateExpenseNotifications(platform.env.DB, {
+			userId: locals.user.id,
+			periodId: dashboardData.period.id,
+			categoryId: validation.data.categoryId,
+			expenseName: validation.data.name,
+			amount: validation.data.amount,
+			isUpdate: true
+		});
+		setFlashToastCookie(cookies, notifResult.flashToast);
 
 		throw redirect(303, '/expenses');
 	}

@@ -15,6 +15,8 @@ describe('Dashboard D1 Operations & Calculations (Miniflare)', () => {
 		db = getDb(proxy.env.DB);
 
 		// Clean up tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS admin_invitations;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS expense;');

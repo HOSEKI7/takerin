@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { formatRupiah, formatDate } from '#lib/validation/onboarding.js';
 	import { t, getLocale } from '#lib/i18n/index.js';
+	import { notifySuccess } from '#lib/notifications/toast.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
@@ -324,6 +325,10 @@
 						isDeleting = false;
 						if (result.type === 'success') {
 							deleteCandidateId = null;
+							notifySuccess(
+								t('notifications.toast.expenseDeletedTitle'),
+								t('notifications.toast.expenseDeletedDesc')
+							);
 							await update();
 						} else if (result.type === 'failure') {
 							deleteError = (result.data?.error as string) ?? t('expenses.deleteFailed');

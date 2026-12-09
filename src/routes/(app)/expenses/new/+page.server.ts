@@ -7,6 +7,8 @@ import {
 	FEEDBACK_PROMPT_EXPENSE_THRESHOLD
 } from '#lib/server/db/feedback.js';
 import { validateExpenseInput } from '#lib/validation/expense.js';
+import { evaluateExpenseNotifications } from '#lib/server/notifications/budget-evaluator.js';
+import { setFlashToastCookie } from '#lib/server/notifications/flash.js';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	if (!locals.user) {
@@ -40,7 +42,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, platform, request }) => {
+	default: async ({ locals, platform, request, cookies }) => {
 		if (!locals.user) {
 			throw redirect(303, '/auth/login');
 		}
@@ -85,6 +87,15 @@ export const actions: Actions = {
 			time: validation.data.time,
 			notes: validation.data.notes
 		});
+
+		const notifResult = await evaluateExpenseNotifications(platform.env.DB, {
+			userId: locals.user.id,
+			periodId: dashboardData.period.id,
+			categoryId: validation.data.categoryId,
+			expenseName: validation.data.name,
+			amount: validation.data.amount
+		});
+		setFlashToastCookie(cookies, notifResult.flashToast);
 
 		try {
 			const count = await countExpenses(platform.env.DB, {

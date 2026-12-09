@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { t } from '#lib/i18n/index.js';
 	import { formatRupiah, calculateTotalIncome } from '#lib/validation/onboarding.js';
+	import { notifySuccess } from '#lib/notifications/toast.js';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Badge from '#lib/components/Badge.svelte';
@@ -336,6 +337,15 @@
 					isSaving = false;
 					if (result.type === 'success') {
 						saveSuccess = true;
+						const savedTotal = Number(
+							(result.data as Record<string, unknown> | undefined)?.totalIncome ?? totalIncome
+						);
+						notifySuccess(
+							t('notifications.toast.incomesSavedTitle'),
+							t('notifications.toast.incomesSavedDesc', {
+								amount: formatRupiah(savedTotal)
+							})
+						);
 					}
 					await update();
 				};

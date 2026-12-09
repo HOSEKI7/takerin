@@ -4,13 +4,24 @@
 	import { t, getLocale } from '#lib/i18n/index.js';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+	import NotificationCenter from '#lib/components/notifications/NotificationCenter.svelte';
+	import type { InAppNotificationDTO } from '#lib/notifications/types.js';
 
 	interface Props {
 		currentPath?: string;
 		class?: string;
+		notifications?: InAppNotificationDTO[];
+		unreadNotificationCount?: number;
+		showNotificationBell?: boolean;
 	}
 
-	let { currentPath, class: className = '' }: Props = $props();
+	let {
+		currentPath,
+		class: className = '',
+		notifications = [],
+		unreadNotificationCount = 0,
+		showNotificationBell = false
+	}: Props = $props();
 
 	const effectivePath = $derived(
 		currentPath ?? (typeof page !== 'undefined' && page?.url ? page.url.pathname : '')
@@ -54,5 +65,13 @@
 				{/each}
 			</ol>
 		</nav>
+
+		{#if showNotificationBell}
+			<NotificationCenter
+				{notifications}
+				unreadCount={unreadNotificationCount}
+				placement="desktop"
+			/>
+		{/if}
 	</div>
 </header>

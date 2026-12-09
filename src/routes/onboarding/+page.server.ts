@@ -15,6 +15,7 @@ import {
 	completeOnboarding,
 	type CategoryTemplateRecord
 } from '#lib/server/db/onboarding.js';
+import { setFlashToastCookie } from '#lib/server/notifications/flash.js';
 
 function getD1(platform?: App.Platform): D1Database | undefined {
 	if (platform?.env?.DB) return platform.env.DB;
@@ -58,7 +59,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, locals, platform }) => {
+	default: async ({ request, locals, platform, cookies }) => {
 		if (!locals.user) {
 			throw redirect(303, '/auth/login');
 		}
@@ -139,6 +140,17 @@ export const actions: Actions = {
 				errorMessage: 'Gagal menyimpan data onboarding. Silakan coba lagi.'
 			});
 		}
+
+		setFlashToastCookie(
+			cookies,
+			{
+				titleKey: 'notifications.toast.onboardingCompletedTitle',
+				descriptionKey: 'notifications.toast.onboardingCompletedDesc',
+				variant: 'milestone',
+				celebrate: true
+			},
+			300
+		);
 
 		throw redirect(303, '/dashboard');
 	}

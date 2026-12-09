@@ -13,7 +13,9 @@ import {
 	adminInvitations,
 	verification,
 	twoFactor,
-	incomeSource
+	incomeSource,
+	inAppNotification,
+	notificationDispatchLog
 } from './schema';
 import {
 	getUserSettingsWithProfile,
@@ -36,6 +38,8 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 		db = getDb(proxy.env.DB);
 
 		// Clean up tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS admin_invitations;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS expense;');
@@ -278,6 +282,22 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 			updatedAt: new Date()
 		});
 
+		await db.insert(inAppNotification).values({
+			id: 'notif-1',
+			userId: testUserId,
+			type: 'budget_warning',
+			dataJson: JSON.stringify({ categoryName: 'Makan', percentage: 85 }),
+			actionUrl: '/categories',
+			createdAt: new Date()
+		});
+
+		await db.insert(notificationDispatchLog).values({
+			id: 'nlog-1',
+			userId: testUserId,
+			eventKey: 'budget_80:cat-makan-1:period-active-1',
+			sentAt: new Date()
+		});
+
 		await deleteUserData(proxy.env.DB, testUserId, 'budi@example.com');
 
 		// Verify user row is gone
@@ -300,6 +320,12 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 		// Verify verification OTP code is gone
 		const verifications = await db.select().from(verification);
 		expect(verifications.length).toBe(0);
+
+		// Verify notification tables are cleaned up
+		const notifs = await db.select().from(inAppNotification);
+		expect(notifs.length).toBe(0);
+		const dispatchLogs = await db.select().from(notificationDispatchLog);
+		expect(dispatchLogs.length).toBe(0);
 	});
 
 	it('succeeds gracefully even if optional tables like app_feedback do not exist', async () => {

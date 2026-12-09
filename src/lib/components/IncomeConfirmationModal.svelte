@@ -12,6 +12,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { lockScroll, unlockScroll } from '#lib/scroll-lock.js';
 	import { formatRupiah, calculateTotalIncome } from '#lib/validation/onboarding.js';
+	import { notifyMilestone } from '#lib/notifications/toast.js';
 
 	export interface IncomeSourceItem {
 		id?: string;
@@ -300,8 +301,20 @@
 
 					internalSubmitting = true;
 
-					return async ({ update }) => {
+					return async ({ result, update }) => {
 						internalSubmitting = false;
+						if (result.type === 'success') {
+							const confirmedTotal = Number(
+								(result.data as Record<string, unknown> | undefined)?.totalIncome ?? totalIncome
+							);
+							notifyMilestone(
+								t('notifications.toast.incomeConfirmedTitle'),
+								t('notifications.toast.incomeConfirmedDesc', {
+									amount: formatRupiah(confirmedTotal)
+								}),
+								true
+							);
+						}
 						await update({ reset: false });
 					};
 				}}

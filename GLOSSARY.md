@@ -92,4 +92,37 @@ _Avoid_: Komplain, tiket bantuan, customer service, laporan insiden
 Tindakan permanen dan tidak dapat dibatalkan di mana seluruh identitas pengguna, sesi autentikasi, pengaturan, dan riwayat keuangan (Periode Bulan, Kategori, Pengeluaran, Sumber Pemasukan) dihapus bersih (Hard Delete) dari Cloudflare D1. Entri Ulasan dan Umpan Balik dilepaskan tautan kepemilikannya (dianonimkan) untuk menjaga wawasan pengembang tanpa menyimpan identitas pengguna. Jika pengguna mendaftar kembali dengan email yang sama, sistem memperlakukannya sebagai Pengguna baru dari awal.
 _Avoid_: Deaktivasi akun, soft delete, suspend akun
 
+**Artikel Blog (Blog Post)**:
+Entri konten edukasi finansial, panduan takaran gaji, dan tips literasi keuangan publik yang dipublikasikan oleh Administrator di `/blog/*`. Disimpan dalam tabel database `blog_post` dengan dukungan Markdown terstruktur dan metadata SEO lengkap. Lihat: `docs/adr/0014-database-backed-blog-management-and-markdown-pro-editor.md`.
+_Avoid_: Tulisan, berita, post biasa, thread
+
+**Status Penerbitan (Publishing Status)**:
+Siklus hidup publikasi suatu Artikel Blog: `Konsep (Draft)` (hanya terlihat oleh Administrator), `Diterbitkan (Published)` (tampil publik di `/blog`), `Terjadwal (Scheduled)` (otomatis aktif saat waktu terbit tercapai), atau `Diarsipkan (Archived)` (soft delete). Lihat: `docs/adr/0014-database-backed-blog-management-and-markdown-pro-editor.md`.
+_Avoid_: State artikel, status posting
+
+**Templat Artikel (Article Template)**:
+Format kerangka struktur artikel siap pakai (seperti Panduan Finansial Bertahap, Komparasi Metode Budgeting, atau Tips Praktis) yang disediakan di antarmuka Admin untuk mempercepat penulisan artikel dengan tata letak rapi dan profesional. Lihat: `docs/adr/0014-database-backed-blog-management-and-markdown-pro-editor.md`.
+_Avoid_: Preset artikel, boilerplate artikel
+
+**Cuplikan Cerdas (Creative Snippets)**:
+Blok visual interaktif siap sisip di dalam konten artikel (seperti kotak tips takaran, tabel perbandingan metode, statistik penekanan, atau kartu ajakan bertindak / CTA pendaftaran Takerin). Lihat: `docs/adr/0014-database-backed-blog-management-and-markdown-pro-editor.md`.
+_Avoid_: Widget, shortcode mentah, plugin blok
+
+**Notifikasi In-App (In-App Notification)**:
+Pemberitahuan di dalam antarmuka aplikasi—meliputi *floating toast* animatif setelah aksi Pengguna maupun item persisten pada **Pusat Notifikasi**—untuk menginformasikan keberhasilan aksi, peringatan **Saldo Kategori**, capaian **Kategori Tabungan**, dan pengingat siklus **Periode Bulan**. Lihat: `docs/adr/0015-bilingual-in-app-and-web-push-notification-system.md`.
+_Avoid_: Alert bar, popup iklan, snackbar generik
+
+**Pusat Notifikasi (Notification Center)**:
+Panel riwayat **Notifikasi In-App** persisten (diakses lewat ikon lonceng pada bilah atas desktop maupun mobile) yang menampilkan lencana jumlah belum dibaca, tautan aksi langsung, dan kontrol tandai telah dibaca. Lihat: `docs/adr/0015-bilingual-in-app-and-web-push-notification-system.md`.
+_Avoid_: Inbox pesan, kotak masuk sistem
+
+**Notifikasi Push (Push Notification)**:
+Pemberitahuan tingkat sistem operasi (*OS-level notification*) berbasis Web Push Protocol (VAPID) dan Service Worker yang dikirim ke perangkat desktop maupun mobile terhubung meskipun tab peramban atau PWA sedang tertutup. Lihat: `docs/adr/0015-bilingual-in-app-and-web-push-notification-system.md`.
+_Avoid_: SMS alert, native push berbayar
+
+**Preferensi Notifikasi (Notification Preferences)**:
+Pengaturan kendali **Pengguna** pada `/settings` untuk mengelola perangkat terhubung, pengingat harian catat **Pengeluaran**, pengingat **Tanggal Gajian**, peringatan H-1 **Terkunci**, zona waktu lokal, dan ambang batas peringatan **Saldo Kategori**. Lihat: `docs/adr/0015-bilingual-in-app-and-web-push-notification-system.md`.
+_Avoid_: Setting alert, langganan spam
+
+
 

@@ -4,6 +4,7 @@
 	import { initI18n, setLocale } from '#lib/i18n/index.js';
 	import PwaInstallPrompt from '#lib/components/PwaInstallPrompt.svelte';
 	import NavigationProgressBar from '#lib/components/NavigationProgressBar.svelte';
+	import TakerinToaster from '#lib/components/notifications/TakerinToaster.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 
@@ -54,6 +55,7 @@
 </svelte:head>
 
 <NavigationProgressBar />
+<TakerinToaster />
 
 {@render children()}
 

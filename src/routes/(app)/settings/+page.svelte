@@ -22,6 +22,7 @@
 	} from '@hugeicons/core-free-icons';
 	import DonationModal from '#lib/components/DonationModal.svelte';
 	import ReviewFeedbackModal from '#lib/components/ReviewFeedbackModal.svelte';
+	import { notifySuccess } from '#lib/notifications/toast.js';
 
 	let { data, form }: PageProps = $props();
 
@@ -467,9 +468,15 @@
 						action="?/updateProfile"
 						use:enhance={() => {
 							isUpdatingProfile = true;
-							return async ({ update }) => {
+							return async ({ result, update }) => {
 								await update();
 								isUpdatingProfile = false;
+								if (result.type === 'success') {
+									notifySuccess(
+										t('notifications.toast.profileSavedTitle'),
+										t('notifications.toast.profileSavedDesc')
+									);
+								}
 							};
 						}}
 						class="space-y-4"
@@ -1004,7 +1011,22 @@
 				{t('settings.subtitle')}
 			</p>
 
-			<form method="POST" action="?/updateSettings" use:enhance class="mt-6 space-y-6">
+			<form
+				method="POST"
+				action="?/updateSettings"
+				use:enhance={() => {
+					return async ({ result, update }) => {
+						await update({ reset: false });
+						if (result.type === 'success') {
+							notifySuccess(
+								t('notifications.toast.settingsSavedTitle'),
+								t('notifications.toast.settingsSavedDesc')
+							);
+						}
+					};
+				}}
+				class="mt-6 space-y-6"
+			>
 				<!-- TANGGAL GAJIAN -->
 				<div
 					class="rounded-lg border border-fog bg-fog/50 p-4 dark:border-dark-border dark:bg-dark-card"
@@ -1154,7 +1176,16 @@
 					</div>
 
 					<div class="pt-4">
-						<a href="{resolve('/api/export/csv')}?lang={getLocale()}" download class="inline-block">
+						<a
+							href="{resolve('/api/export/csv')}?lang={getLocale()}"
+							download
+							onclick={() =>
+								notifySuccess(
+									t('notifications.toast.exportStartedTitle'),
+									t('notifications.toast.exportCsvStartedDesc')
+								)}
+							class="inline-block"
+						>
 							<Button variant="secondary" size="sm">{t('settings.exportCsvButton')}</Button>
 						</a>
 					</div>
@@ -1211,6 +1242,11 @@
 									'/api/export/pdf'
 								)}?periodId={selectedPdfPeriodId}&lang={getLocale()}"
 								download
+								onclick={() =>
+									notifySuccess(
+										t('notifications.toast.exportStartedTitle'),
+										t('notifications.toast.exportPdfStartedDesc')
+									)}
 								class="inline-block"
 							>
 								<Button variant="primary" size="sm">{t('settings.exportPdfButton')}</Button>

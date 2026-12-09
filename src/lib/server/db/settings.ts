@@ -241,6 +241,19 @@ export async function deleteUserData(
 		);
 	}
 
+	// 1b. Child notification records (reference user)
+	if (existingTables.has('notification_dispatch_log')) {
+		batchStatements.push(
+			d1.prepare('DELETE FROM notification_dispatch_log WHERE user_id = ?').bind(userId)
+		);
+	}
+
+	if (existingTables.has('in_app_notification')) {
+		batchStatements.push(
+			d1.prepare('DELETE FROM in_app_notification WHERE user_id = ?').bind(userId)
+		);
+	}
+
 	// 2. Child financial records: expense (references category, monthly_period, user)
 	if (existingTables.has('expense')) {
 		batchStatements.push(d1.prepare('DELETE FROM expense WHERE user_id = ?').bind(userId));

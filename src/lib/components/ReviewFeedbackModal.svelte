@@ -13,6 +13,7 @@
 	} from '@hugeicons/core-free-icons';
 	import { t } from '#lib/i18n/index.js';
 	import { lockScroll, unlockScroll } from '#lib/scroll-lock.js';
+	import { notifyMilestone } from '#lib/notifications/toast.js';
 
 	interface Props {
 		isOpen?: boolean;
@@ -420,6 +421,11 @@
 									activeTab === 'review'
 										? t('feedback.successReviewMessage')
 										: t('feedback.successFeedbackMessage');
+								notifyMilestone(
+									t('notifications.toast.feedbackSentTitle'),
+									t('notifications.toast.feedbackSentDesc'),
+									false
+								);
 								onSuccess?.(result.data);
 							} else if (result.type === 'failure') {
 								const serverData = result.data as Record<string, unknown> | undefined;

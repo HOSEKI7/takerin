@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const healthCheck = sqliteTable('health_check', {
 	id: text('id').primaryKey(),
@@ -226,3 +226,56 @@ export const appFeedback = sqliteTable(
 
 export type AppFeedback = typeof appFeedback.$inferSelect;
 export type NewAppFeedback = typeof appFeedback.$inferInsert;
+
+export const IN_APP_NOTIFICATION_TYPES = [
+	'budget_warning',
+	'budget_exceeded',
+	'savings_progress',
+	'savings_goal',
+	'payday_confirm',
+	'h_minus_two_lock',
+	'h_minus_one_lock',
+	'daily_reminder',
+	'system'
+] as const;
+
+export type InAppNotificationType = (typeof IN_APP_NOTIFICATION_TYPES)[number];
+
+export const inAppNotification = sqliteTable(
+	'in_app_notification',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		type: text('type', { enum: IN_APP_NOTIFICATION_TYPES }).notNull(),
+		dataJson: text('data_json').notNull(),
+		actionUrl: text('action_url'),
+		readAt: integer('read_at', { mode: 'timestamp' }),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [
+		index('in_app_notification_user_created_idx').on(table.userId, table.createdAt),
+		index('in_app_notification_user_read_idx').on(table.userId, table.readAt)
+	]
+);
+
+export type InAppNotification = typeof inAppNotification.$inferSelect;
+export type NewInAppNotification = typeof inAppNotification.$inferInsert;
+
+export const notificationDispatchLog = sqliteTable(
+	'notification_dispatch_log',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		eventKey: text('event_key').notNull(),
+		sentAt: integer('sent_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [
+		uniqueIndex('notification_dispatch_log_user_event_uidx').on(table.userId, table.eventKey)
+	]
+);
+
+export type NotificationDispatchLog = typeof notificationDispatchLog.$inferSelect;
