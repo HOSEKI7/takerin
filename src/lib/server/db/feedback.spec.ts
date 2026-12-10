@@ -26,6 +26,8 @@ describe('Feedback D1 Database Operations (Seam 1)', () => {
 		db = getDb(proxy.env.DB);
 
 		// Clean up tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_preference;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS push_subscription;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');

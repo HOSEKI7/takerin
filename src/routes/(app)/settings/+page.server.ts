@@ -15,6 +15,16 @@ import {
 	validateTheme
 } from '#lib/validation/settings.js';
 import { validateFeedbackInput } from '#lib/validation/feedback.js';
+import {
+	buildDefaultNotificationPreference,
+	getNotificationPreference,
+	listUserPushSubscriptionItems
+} from '#lib/server/db/notifications.js';
+import { getVapidPublicKey } from '#lib/server/notifications/web-push.js';
+import type {
+	NotificationPreferenceDTO,
+	PushSubscriptionItemDTO
+} from '#lib/notifications/types.js';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	if (!locals.user) {
@@ -35,11 +45,34 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		throw redirect(303, '/auth/login');
 	}
 
+	let notificationPreferences: NotificationPreferenceDTO = buildDefaultNotificationPreference();
+	let pushSubscriptions: PushSubscriptionItemDTO[] = [];
+
+	if (data.user.role !== 'admin' && typeof (d1 as Partial<D1Database>).prepare === 'function') {
+		try {
+			[notificationPreferences, pushSubscriptions] = await Promise.all([
+				getNotificationPreference(d1, locals.user.id),
+				listUserPushSubscriptionItems(d1, locals.user.id)
+			]);
+		} catch (err) {
+			console.error(
+				JSON.stringify({
+					component: 'settings-load',
+					event: 'load_notification_preferences_failed',
+					error: err instanceof Error ? err.message : 'Unknown error'
+				})
+			);
+		}
+	}
+
 	return {
 		profile: data.user,
 		settings: data.settings,
 		activePeriod: data.activePeriod,
-		periods
+		periods,
+		notificationPreferences,
+		pushSubscriptions,
+		vapidPublicKey: getVapidPublicKey(platform?.env)
 	};
 };
 

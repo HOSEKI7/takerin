@@ -26,6 +26,8 @@ describe('Better Auth Server Integration (Miniflare D1)', () => {
 		proxy = await getPlatformProxy<Env>();
 
 		// Reset D1 tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_preference;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS push_subscription;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');

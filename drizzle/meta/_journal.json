@@ -85,6 +85,13 @@
       "when": 1796840989329,
       "tag": "0011_worthless_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796842901444,
+      "tag": "0012_superb_ares",
+      "breakpoints": true
     }
   ]
 }

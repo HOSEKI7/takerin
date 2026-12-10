@@ -110,14 +110,21 @@ export const actions: Actions = {
 			notes: validation.data.notes
 		});
 
-		const notifResult = await evaluateExpenseNotifications(platform.env.DB, {
-			userId: locals.user.id,
-			periodId: dashboardData.period.id,
-			categoryId: validation.data.categoryId,
-			expenseName: validation.data.name,
-			amount: validation.data.amount,
-			isUpdate: true
-		});
+		const notifResult = await evaluateExpenseNotifications(
+			platform.env.DB,
+			{
+				userId: locals.user.id,
+				periodId: dashboardData.period.id,
+				categoryId: validation.data.categoryId,
+				expenseName: validation.data.name,
+				amount: validation.data.amount,
+				isUpdate: true
+			},
+			{
+				platformEnv: platform?.env,
+				executionCtx: platform?.ctx
+			}
+		);
 		setFlashToastCookie(cookies, notifResult.flashToast);
 
 		throw redirect(303, '/expenses');

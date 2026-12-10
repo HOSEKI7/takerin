@@ -254,6 +254,18 @@ export async function deleteUserData(
 		);
 	}
 
+	if (existingTables.has('push_subscription')) {
+		batchStatements.push(
+			d1.prepare('DELETE FROM push_subscription WHERE user_id = ?').bind(userId)
+		);
+	}
+
+	if (existingTables.has('notification_preference')) {
+		batchStatements.push(
+			d1.prepare('DELETE FROM notification_preference WHERE user_id = ?').bind(userId)
+		);
+	}
+
 	// 2. Child financial records: expense (references category, monthly_period, user)
 	if (existingTables.has('expense')) {
 		batchStatements.push(d1.prepare('DELETE FROM expense WHERE user_id = ?').bind(userId));

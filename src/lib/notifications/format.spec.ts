@@ -12,6 +12,7 @@ const ALL_TYPES: InAppNotificationType[] = [
 	'h_minus_two_lock',
 	'h_minus_one_lock',
 	'daily_reminder',
+	'blog_published',
 	'system'
 ];
 
@@ -30,7 +31,8 @@ describe('Notification Localization & Formatting', () => {
 						overAmount: 50000,
 						amount: 500000,
 						allocation: 500000,
-						dayCount: 3
+						dayCount: 3,
+						title: 'Tips Takaran Gajian Pertama'
 					},
 					actionUrl: '/dashboard',
 					readAt: null,
@@ -59,5 +61,32 @@ describe('Notification Localization & Formatting', () => {
 		const twoDaysAgo = new Date(Date.now() - 2 * 86400 * 1000).toISOString();
 		const relativeEn = formatNotificationTime(twoDaysAgo, 'en');
 		expect(relativeEn.length).toBeGreaterThan(2);
+	});
+
+	it('renders distinct dynamic copy for payday_confirm days 1..7 in both id and en', async () => {
+		for (const locale of ['id', 'en'] as const) {
+			await setLocale(locale);
+			const titles = new Set<string>();
+			const descriptions = new Set<string>();
+
+			for (let dayCount = 1; dayCount <= 7; dayCount += 1) {
+				const formatted = formatInAppNotification({
+					id: `n-payday-${dayCount}`,
+					type: 'payday_confirm',
+					data: { dayCount },
+					actionUrl: '/dashboard',
+					readAt: null,
+					createdAt: new Date().toISOString()
+				});
+
+				expect(formatted.title).not.toContain('notifications.');
+				expect(formatted.description).not.toContain('notifications.');
+				titles.add(formatted.title);
+				descriptions.add(formatted.description);
+			}
+
+			expect(titles.size).toBe(7);
+			expect(descriptions.size).toBe(7);
+		}
 	});
 });

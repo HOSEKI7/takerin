@@ -7,7 +7,13 @@ import {
 	getInAppNotifications,
 	markInAppNotificationRead,
 	markAllInAppNotificationsRead,
-	tryClaimNotificationDispatch
+	tryClaimNotificationDispatch,
+	getNotificationPreference,
+	upsertNotificationPreference,
+	upsertPushSubscription,
+	listUserPushSubscriptionItems,
+	getUserPushSubscriptions,
+	deletePushSubscription
 } from './notifications';
 import { evaluateExpenseNotifications } from '#lib/server/notifications/budget-evaluator.js';
 import fs from 'node:fs';
@@ -26,6 +32,8 @@ describe('Notifications D1 Operations & Budget Evaluator', () => {
 		proxy = await getPlatformProxy<Env>();
 		db = getDb(proxy.env.DB);
 
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_preference;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS push_subscription;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');
@@ -76,6 +84,8 @@ describe('Notifications D1 Operations & Budget Evaluator', () => {
 	});
 
 	beforeEach(async () => {
+		await proxy.env.DB.exec('DELETE FROM notification_preference;');
+		await proxy.env.DB.exec('DELETE FROM push_subscription;');
 		await proxy.env.DB.exec('DELETE FROM notification_dispatch_log;');
 		await proxy.env.DB.exec('DELETE FROM in_app_notification;');
 		await proxy.env.DB.exec('DELETE FROM expense;');
@@ -380,5 +390,131 @@ describe('Notifications D1 Operations & Budget Evaluator', () => {
 		expect(extraRes.notificationCreated).toBe(false);
 		expect(extraRes.flashToast.celebrate).toBe(false);
 		expect(extraRes.flashToast.titleKey).toBe('notifications.toast.savingsAddedTitle');
+	});
+
+	it('manages push subscriptions, device ownership transfer, and notification preferences', async () => {
+		const defaultPref = await getNotificationPreference(proxy.env.DB, userA);
+		expect(defaultPref.pushEnabled).toBe(false);
+		expect(defaultPref.budgetAlertThreshold).toBe(80);
+
+		const subA = await upsertPushSubscription(proxy.env.DB, {
+			userId: userA,
+			endpoint: 'https://fcm.googleapis.com/fcm/send/shared-device',
+			p256dh: 'p256dh-key-alpha-123456',
+			auth: 'auth-key-alpha-1234',
+			deviceLabel: 'Chrome · macOS',
+			timezone: 'Asia/Makassar'
+		});
+		expect(subA.preferences.pushEnabled).toBe(true);
+		expect(subA.preferences.timezone).toBe('Asia/Makassar');
+
+		const itemsA = await listUserPushSubscriptionItems(proxy.env.DB, userA);
+		expect(itemsA.length).toBe(1);
+		expect((itemsA[0] as unknown as Record<string, unknown>).p256dh).toBeUndefined();
+
+		// Same browser endpoint re-registered by userB transfers ownership cleanly
+		await upsertPushSubscription(proxy.env.DB, {
+			userId: userB,
+			endpoint: 'https://fcm.googleapis.com/fcm/send/shared-device',
+			p256dh: 'p256dh-key-beta-1234567',
+			auth: 'auth-key-beta-1234',
+			deviceLabel: 'Chrome · Windows'
+		});
+		expect((await getUserPushSubscriptions(proxy.env.DB, userA)).length).toBe(0);
+		expect((await getUserPushSubscriptions(proxy.env.DB, userB)).length).toBe(1);
+
+		const deletedB = await deletePushSubscription(proxy.env.DB, userB, {
+			endpoint: 'https://fcm.googleapis.com/fcm/send/shared-device'
+		});
+		expect(deletedB.deletedCount).toBe(1);
+		expect(deletedB.remainingCount).toBe(0);
+		expect(deletedB.pushEnabled).toBe(false);
+
+		const updatedPref = await upsertNotificationPreference(proxy.env.DB, userA, {
+			budgetAlertThreshold: 75,
+			dailyReminderHour: 21,
+			savingsMilestoneEnabled: false
+		});
+		expect(updatedPref.budgetAlertThreshold).toBe(75);
+		expect(updatedPref.dailyReminderHour).toBe(21);
+		expect(updatedPref.savingsMilestoneEnabled).toBe(false);
+	});
+
+	it('respects custom budgetAlertThreshold (75% and 0=disabled) and savingsMilestoneEnabled=false in evaluator', async () => {
+		const now = new Date();
+
+		// Custom 75% threshold triggers at exactly 375k / 500k (75%)
+		await upsertNotificationPreference(proxy.env.DB, userA, {
+			budgetAlertThreshold: 75,
+			savingsMilestoneEnabled: false
+		});
+
+		await db.insert(expense).values({
+			id: 'exp-thresh-75',
+			userId: userA,
+			periodId,
+			categoryId: foodCatId,
+			name: 'Belanja 75%',
+			amount: 375000,
+			date: '2026-12-08',
+			createdAt: now,
+			updatedAt: now
+		});
+
+		const warn75 = await evaluateExpenseNotifications(proxy.env.DB, {
+			userId: userA,
+			periodId,
+			categoryId: foodCatId,
+			expenseName: 'Belanja 75%',
+			amount: 375000
+		});
+		expect(warn75.notificationCreated).toBe(true);
+		expect(warn75.flashToast.variant).toBe('warning');
+
+		// Turn budget alerts off (0) -> over-budget will not create notification
+		await upsertNotificationPreference(proxy.env.DB, userA, { budgetAlertThreshold: 0 });
+		await db.insert(expense).values({
+			id: 'exp-thresh-off',
+			userId: userA,
+			periodId,
+			categoryId: foodCatId,
+			name: 'Belanja Over',
+			amount: 200000,
+			date: '2026-12-09',
+			createdAt: now,
+			updatedAt: now
+		});
+
+		const overOff = await evaluateExpenseNotifications(proxy.env.DB, {
+			userId: userA,
+			periodId,
+			categoryId: foodCatId,
+			expenseName: 'Belanja Over',
+			amount: 200000
+		});
+		expect(overOff.notificationCreated).toBe(false);
+		expect(overOff.flashToast.variant).toBe('success');
+
+		// Savings milestone disabled -> hitting 100% skips persistent milestone notification & confetti
+		await db.insert(expense).values({
+			id: 'exp-sav-disabled',
+			userId: userA,
+			periodId,
+			categoryId: savingsCatId,
+			name: 'Tabungan Penuh',
+			amount: 500000,
+			date: '2026-12-09',
+			createdAt: now,
+			updatedAt: now
+		});
+		const savOff = await evaluateExpenseNotifications(proxy.env.DB, {
+			userId: userA,
+			periodId,
+			categoryId: savingsCatId,
+			expenseName: 'Tabungan Penuh',
+			amount: 500000
+		});
+		expect(savOff.notificationCreated).toBe(false);
+		expect(savOff.flashToast.celebrate).toBe(false);
 	});
 });

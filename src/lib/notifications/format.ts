@@ -1,3 +1,5 @@
+import idDict from '#lib/i18n/id.json' with { type: 'json' };
+import enDict from '#lib/i18n/en.json' with { type: 'json' };
 import { t, type Locale } from '#lib/i18n/index.js';
 import { formatDate, formatRupiah } from '#lib/validation/onboarding.js';
 import type { NotificationTone } from './styles.js';
@@ -119,6 +121,16 @@ const NOTIFICATION_TEMPLATES: Record<InAppNotificationType, NotificationTemplate
 		iconKind: 'bell',
 		buildParams: () => ({})
 	},
+	blog_published: {
+		titleKey: 'notifications.center.items.blogPublishedTitle',
+		descriptionKey: 'notifications.center.items.blogPublishedDesc',
+		actionLabelKey: 'notifications.center.actions.readArticle',
+		tone: 'info',
+		iconKind: 'sparkles',
+		buildParams: (data) => ({
+			title: strVal(data.title)
+		})
+	},
 	system: {
 		titleKey: 'notifications.center.items.systemTitle',
 		descriptionKey: 'notifications.center.items.systemDesc',
@@ -129,19 +141,99 @@ const NOTIFICATION_TEMPLATES: Record<InAppNotificationType, NotificationTemplate
 	}
 };
 
+function lookupTranslation(dict: Record<string, unknown>, key: string): string | null {
+	const parts = key.split('.');
+	let cursor: unknown = dict;
+
+	for (const part of parts) {
+		if (!cursor || typeof cursor !== 'object' || Array.isArray(cursor)) {
+			return null;
+		}
+		cursor = (cursor as Record<string, unknown>)[part];
+	}
+
+	return typeof cursor === 'string' ? cursor : null;
+}
+
+function interpolateTemplate(template: string, params?: Record<string, string | number>): string {
+	if (!params) return template;
+
+	return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, name: string) => {
+		if (Object.prototype.hasOwnProperty.call(params, name)) {
+			return String(params[name]);
+		}
+		return match;
+	});
+}
+
+/**
+ * Stateless translator reading bilingual dictionaries directly without mutating global locale state.
+ */
+export function translateNotificationKey(
+	locale: Locale,
+	key: string,
+	params?: Record<string, string | number>
+): string {
+	const primaryDict = (locale === 'en' ? enDict : idDict) as Record<string, unknown>;
+	const fallbackDict = idDict as Record<string, unknown>;
+	const raw = lookupTranslation(primaryDict, key) ?? lookupTranslation(fallbackDict, key) ?? key;
+	return interpolateTemplate(raw, params);
+}
+
+/**
+ * Resolves the translation keys, visual tone, icon kind, and formatted interpolation params
+ * for a persisted notification without mutating global client locale state.
+ */
+export function resolveNotificationCopySpec(
+	type: InAppNotificationType,
+	data: Record<string, string | number | boolean>
+): {
+	titleKey: string;
+	descriptionKey: string;
+	actionLabelKey: string;
+	tone: NotificationTone;
+	iconKind: NotificationIconKind;
+	params: Record<string, string | number>;
+} {
+	const spec = NOTIFICATION_TEMPLATES[type] ?? NOTIFICATION_TEMPLATES.system;
+	const params = spec.buildParams(data);
+
+	if (type === 'payday_confirm') {
+		const dayCount = Number(params.dayCount);
+		if (dayCount >= 1 && dayCount <= 7 && Number.isInteger(dayCount)) {
+			return {
+				titleKey: `notifications.center.items.paydayConfirmDay${dayCount}Title`,
+				descriptionKey: `notifications.center.items.paydayConfirmDay${dayCount}Desc`,
+				actionLabelKey: spec.actionLabelKey,
+				tone: spec.tone,
+				iconKind: spec.iconKind,
+				params
+			};
+		}
+	}
+
+	return {
+		titleKey: spec.titleKey,
+		descriptionKey: spec.descriptionKey,
+		actionLabelKey: spec.actionLabelKey,
+		tone: spec.tone,
+		iconKind: spec.iconKind,
+		params
+	};
+}
+
 /**
  * Formats a persisted in-app notification into localized UI copy using `t(...)`.
  */
 export function formatInAppNotification(item: InAppNotificationDTO): FormattedNotification {
-	const spec = NOTIFICATION_TEMPLATES[item.type] ?? NOTIFICATION_TEMPLATES.system;
-	const params = spec.buildParams(item.data);
+	const resolved = resolveNotificationCopySpec(item.type, item.data);
 
 	return {
-		title: t(spec.titleKey, params),
-		description: t(spec.descriptionKey, params),
-		actionLabel: t(spec.actionLabelKey),
-		tone: spec.tone,
-		iconKind: spec.iconKind
+		title: t(resolved.titleKey, resolved.params),
+		description: t(resolved.descriptionKey, resolved.params),
+		actionLabel: t(resolved.actionLabelKey),
+		tone: resolved.tone,
+		iconKind: resolved.iconKind
 	};
 }
 

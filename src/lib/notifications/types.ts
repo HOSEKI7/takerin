@@ -22,3 +22,25 @@ export interface InAppNotificationDTO {
 	readAt: string | null;
 	createdAt: string;
 }
+
+export type BudgetAlertThresholdOption = 0 | 75 | 80 | 90;
+
+export interface NotificationPreferenceDTO {
+	pushEnabled: boolean;
+	dailyExpenseReminder: boolean;
+	dailyReminderHour: number;
+	paydayReminder: boolean;
+	hMinusLockReminder: boolean;
+	budgetAlertThreshold: BudgetAlertThresholdOption;
+	savingsMilestoneEnabled: boolean;
+	blogUpdatesEnabled: boolean;
+	timezone: string;
+}
+
+export interface PushSubscriptionItemDTO {
+	id: string;
+	endpoint: string;
+	deviceLabel: string;
+	lastUsedAt: string | null;
+	createdAt: string;
+}

@@ -236,6 +236,7 @@ export const IN_APP_NOTIFICATION_TYPES = [
 	'h_minus_two_lock',
 	'h_minus_one_lock',
 	'daily_reminder',
+	'blog_published',
 	'system'
 ] as const;
 
@@ -279,3 +280,61 @@ export const notificationDispatchLog = sqliteTable(
 );
 
 export type NotificationDispatchLog = typeof notificationDispatchLog.$inferSelect;
+
+export const pushSubscription = sqliteTable(
+	'push_subscription',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		deviceLabel: text('device_label').notNull(),
+		userAgent: text('user_agent'),
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp' }),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [
+		uniqueIndex('push_subscription_endpoint_uidx').on(table.endpoint),
+		index('push_subscription_user_id_idx').on(table.userId)
+	]
+);
+
+export type PushSubscriptionRecord = typeof pushSubscription.$inferSelect;
+export type NewPushSubscriptionRecord = typeof pushSubscription.$inferInsert;
+
+export const notificationPreference = sqliteTable(
+	'notification_preference',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		pushEnabled: integer('push_enabled', { mode: 'boolean' }).notNull().default(false),
+		dailyExpenseReminder: integer('daily_expense_reminder', { mode: 'boolean' })
+			.notNull()
+			.default(true),
+		dailyReminderHour: integer('daily_reminder_hour').notNull().default(20),
+		paydayReminder: integer('payday_reminder', { mode: 'boolean' }).notNull().default(true),
+		hMinusLockReminder: integer('h_minus_lock_reminder', { mode: 'boolean' })
+			.notNull()
+			.default(true),
+		budgetAlertThreshold: integer('budget_alert_threshold').notNull().default(80),
+		savingsMilestoneEnabled: integer('savings_milestone_enabled', { mode: 'boolean' })
+			.notNull()
+			.default(true),
+		blogUpdatesEnabled: integer('blog_updates_enabled', { mode: 'boolean' })
+			.notNull()
+			.default(true),
+		timezone: text('timezone').notNull().default('Asia/Jakarta'),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [uniqueIndex('notification_preference_user_id_uidx').on(table.userId)]
+);
+
+export type NotificationPreference = typeof notificationPreference.$inferSelect;
+export type NewNotificationPreference = typeof notificationPreference.$inferInsert;

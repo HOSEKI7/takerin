@@ -17,3 +17,4 @@ skills-lock.json
 build
 drizzle
 worker-configuration.d.ts
+workers/*/worker-configuration.d.ts

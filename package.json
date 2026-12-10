@@ -22,7 +22,7 @@
 		"build": "vite build",
 		"preview": "wrangler pages dev .svelte-kit/cloudflare --port 4173",
 		"prepare": "svelte-kit sync || echo ''",
-		"check": "wrangler types --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check": "wrangler types --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p workers/cron/tsconfig.json --noEmit",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
@@ -71,6 +71,7 @@
 	},
 	"dependencies": {
 		"@better-auth/drizzle-adapter": "^1.7.11",
+		"@block65/webcrypto-web-push": "^2.0.0",
 		"better-auth": "^1.7.11",
 		"canvas-confetti": "^1.9.4",
 		"marked": "^18.1.1",

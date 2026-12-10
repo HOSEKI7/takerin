@@ -2,10 +2,14 @@ import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import * as schema from '#lib/server/db/schema.js';
 import {
-	createInAppNotification,
+	getNotificationPreference,
 	tryClaimNotificationDispatch
 } from '#lib/server/db/notifications.js';
-import type { FlashToastPayload, InAppNotificationType } from '#lib/notifications/types.js';
+import type { FlashToastPayload, NotificationPreferenceDTO } from '#lib/notifications/types.js';
+import {
+	dispatchUnifiedNotification,
+	type DispatchExecutionOptions
+} from '#lib/server/notifications/dispatcher.js';
 import { formatRupiah } from '#lib/validation/onboarding.js';
 
 export interface EvaluateExpenseNotificationParams {
@@ -17,40 +21,22 @@ export interface EvaluateExpenseNotificationParams {
 	isUpdate?: boolean;
 }
 
+export type EvaluateExpenseNotificationOptions = DispatchExecutionOptions;
+
 export interface ExpenseNotificationResult {
 	flashToast: FlashToastPayload;
 	notificationCreated: boolean;
 }
 
-async function claimAndCreateNotification(
-	d1: D1Database,
-	params: {
-		userId: string;
-		eventKey: string;
-		type: InAppNotificationType;
-		data: Record<string, string | number | boolean>;
-		actionUrl: string;
-	}
-): Promise<boolean> {
-	const claimed = await tryClaimNotificationDispatch(d1, params.userId, params.eventKey);
-	if (!claimed) return false;
-
-	await createInAppNotification(d1, {
-		userId: params.userId,
-		type: params.type,
-		data: params.data,
-		actionUrl: params.actionUrl
-	});
-	return true;
-}
-
 /**
  * Evaluates category budget threshold or savings milestone after an expense is created/updated,
- * persists deduplicated in-app notifications in D1, and returns the localized flash toast payload.
+ * persists deduplicated in-app notifications in D1, triggers Web Push when enabled,
+ * and returns the localized flash toast payload.
  */
 export async function evaluateExpenseNotifications(
 	d1: D1Database,
-	params: EvaluateExpenseNotificationParams
+	params: EvaluateExpenseNotificationParams,
+	options?: EvaluateExpenseNotificationOptions
 ): Promise<ExpenseNotificationResult> {
 	const db = getDb(d1);
 	const fallbackToast: FlashToastPayload = {
@@ -68,9 +54,10 @@ export async function evaluateExpenseNotifications(
 	let periodRows: Array<{ totalIncome: number }>;
 	let categoryRows: Array<{ name: string; percentage: number; isSavings: boolean }>;
 	let spentRows: Array<{ totalSpent: number }>;
+	let preferences: NotificationPreferenceDTO;
 
 	try {
-		[periodRows, categoryRows, spentRows] = await Promise.all([
+		[periodRows, categoryRows, spentRows, preferences] = await Promise.all([
 			db
 				.select({ totalIncome: schema.monthlyPeriod.totalIncome })
 				.from(schema.monthlyPeriod)
@@ -107,10 +94,17 @@ export async function evaluateExpenseNotifications(
 						eq(schema.expense.periodId, params.periodId),
 						eq(schema.expense.categoryId, params.categoryId)
 					)
-				)
+				),
+			getNotificationPreference(d1, params.userId)
 		]);
 	} catch (err) {
-		console.error('Failed to evaluate expense notifications:', err);
+		console.error(
+			JSON.stringify({
+				component: 'budget-evaluator',
+				event: 'evaluation_query_failed',
+				error: err instanceof Error ? err.message : 'Unknown error'
+			})
+		);
 		return { flashToast: fallbackToast, notificationCreated: false };
 	}
 
@@ -127,42 +121,57 @@ export async function evaluateExpenseNotifications(
 		allocation > 0 ? Math.round((totalSpent / allocation) * 100) : totalSpent > 0 ? 100 : 0;
 
 	if (cat.isSavings) {
-		return handleSavingsEvaluation(d1, {
-			userId: params.userId,
-			periodId: params.periodId,
-			categoryId: params.categoryId,
-			categoryName: cat.name,
-			amount: params.amount,
-			allocation,
-			totalSpent,
-			spentPercentage,
-			isUpdate: Boolean(params.isUpdate)
-		});
+		return handleSavingsEvaluation(
+			d1,
+			{
+				userId: params.userId,
+				periodId: params.periodId,
+				categoryId: params.categoryId,
+				categoryName: cat.name,
+				amount: params.amount,
+				allocation,
+				totalSpent,
+				spentPercentage,
+				isUpdate: Boolean(params.isUpdate),
+				preferences
+			},
+			options
+		);
 	}
 
-	if (balance < 0) {
-		const [notificationCreated] = await Promise.all([
-			claimAndCreateNotification(d1, {
-				userId: params.userId,
-				eventKey: `budget_100:${params.categoryId}:${params.periodId}`,
-				type: 'budget_exceeded',
-				data: {
-					categoryName: cat.name,
-					percentage: spentPercentage,
-					overAmount: Math.abs(balance),
-					remaining: balance
+	const threshold = preferences.budgetAlertThreshold;
+
+	if (threshold > 0 && balance < 0) {
+		const notifData = {
+			categoryName: cat.name,
+			percentage: spentPercentage,
+			overAmount: Math.abs(balance),
+			remaining: balance
+		};
+		const [dispatched] = await Promise.all([
+			dispatchUnifiedNotification(
+				d1,
+				{
+					userId: params.userId,
+					eventKey: `budget_100:${params.categoryId}:${params.periodId}`,
+					type: 'budget_exceeded',
+					data: notifData,
+					actionUrl: '/categories',
+					tag: `budget_100_${params.categoryId}`,
+					urgency: 'high',
+					preferences
 				},
-				actionUrl: '/categories'
-			}),
+				options
+			),
 			tryClaimNotificationDispatch(
 				d1,
 				params.userId,
-				`budget_80:${params.categoryId}:${params.periodId}`
+				`budget_${threshold}:${params.categoryId}:${params.periodId}`
 			)
 		]);
 
 		return {
-			notificationCreated,
+			notificationCreated: dispatched.created,
 			flashToast: {
 				titleKey: params.isUpdate
 					? 'notifications.toast.expenseUpdatedTitle'
@@ -180,21 +189,29 @@ export async function evaluateExpenseNotifications(
 		};
 	}
 
-	if (allocation > 0 && totalSpent * 100 >= allocation * 80) {
-		const notificationCreated = await claimAndCreateNotification(d1, {
-			userId: params.userId,
-			eventKey: `budget_80:${params.categoryId}:${params.periodId}`,
-			type: 'budget_warning',
-			data: {
-				categoryName: cat.name,
-				percentage: spentPercentage,
-				remaining: balance
+	if (threshold > 0 && allocation > 0 && totalSpent * 100 >= allocation * threshold) {
+		const notifData = {
+			categoryName: cat.name,
+			percentage: spentPercentage,
+			remaining: balance
+		};
+		const dispatched = await dispatchUnifiedNotification(
+			d1,
+			{
+				userId: params.userId,
+				eventKey: `budget_${threshold}:${params.categoryId}:${params.periodId}`,
+				type: 'budget_warning',
+				data: notifData,
+				actionUrl: '/categories',
+				tag: `budget_${threshold}_${params.categoryId}`,
+				urgency: 'normal',
+				preferences
 			},
-			actionUrl: '/categories'
-		});
+			options
+		);
 
 		return {
-			notificationCreated,
+			notificationCreated: dispatched.created,
 			flashToast: {
 				titleKey: params.isUpdate
 					? 'notifications.toast.expenseUpdatedTitle'
@@ -243,43 +260,55 @@ async function handleSavingsEvaluation(
 		totalSpent: number;
 		spentPercentage: number;
 		isUpdate: boolean;
-	}
+		preferences: NotificationPreferenceDTO;
+	},
+	options?: EvaluateExpenseNotificationOptions
 ): Promise<ExpenseNotificationResult> {
 	if (input.allocation > 0 && input.totalSpent >= input.allocation) {
-		const notificationCreated = await claimAndCreateNotification(d1, {
-			userId: input.userId,
-			eventKey: `savings_100:${input.categoryId}:${input.periodId}`,
-			type: 'savings_goal',
-			data: {
-				categoryName: input.categoryName,
-				amount: input.totalSpent,
-				allocation: input.allocation,
-				percentage: input.spentPercentage
-			},
-			actionUrl: '/dashboard'
-		});
+		const notifData = {
+			categoryName: input.categoryName,
+			amount: input.totalSpent,
+			allocation: input.allocation,
+			percentage: input.spentPercentage
+		};
+		const dispatched = input.preferences.savingsMilestoneEnabled
+			? await dispatchUnifiedNotification(
+					d1,
+					{
+						userId: input.userId,
+						eventKey: `savings_100:${input.categoryId}:${input.periodId}`,
+						type: 'savings_goal',
+						data: notifData,
+						actionUrl: '/dashboard',
+						tag: `savings_100_${input.categoryId}`,
+						urgency: 'normal',
+						preferences: input.preferences
+					},
+					options
+				)
+			: { created: false };
 
 		return {
-			notificationCreated,
+			notificationCreated: dispatched.created,
 			flashToast: {
-				titleKey: notificationCreated
+				titleKey: dispatched.created
 					? 'notifications.toast.savingsGoalReachedTitle'
 					: input.isUpdate
 						? 'notifications.toast.expenseUpdatedTitle'
 						: 'notifications.toast.savingsAddedTitle',
-				descriptionKey: notificationCreated
+				descriptionKey: dispatched.created
 					? 'notifications.toast.savingsGoalReachedDesc'
 					: input.isUpdate
 						? 'notifications.toast.savingsUpdatedDesc'
 						: 'notifications.toast.savingsAddedDesc',
 				params: {
 					categoryName: input.categoryName,
-					amount: formatRupiah(notificationCreated ? input.totalSpent : input.amount),
+					amount: formatRupiah(dispatched.created ? input.totalSpent : input.amount),
 					allocation: formatRupiah(input.allocation),
 					percentage: input.spentPercentage
 				},
 				variant: 'milestone',
-				celebrate: notificationCreated
+				celebrate: dispatched.created
 			}
 		};
 	}

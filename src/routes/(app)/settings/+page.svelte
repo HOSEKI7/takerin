@@ -22,6 +22,7 @@
 	} from '@hugeicons/core-free-icons';
 	import DonationModal from '#lib/components/DonationModal.svelte';
 	import ReviewFeedbackModal from '#lib/components/ReviewFeedbackModal.svelte';
+	import NotificationSettingsSection from '#lib/components/settings/NotificationSettingsSection.svelte';
 	import { notifySuccess } from '#lib/notifications/toast.js';
 
 	let { data, form }: PageProps = $props();
@@ -1144,6 +1145,15 @@
 				</div>
 			</form>
 		</Card>
+
+		{#if data.profile.role !== 'admin'}
+			<!-- SECTION 3B: NOTIFIKASI & PENGINGAT -->
+			<NotificationSettingsSection
+				initialPreferences={data.notificationPreferences}
+				initialSubscriptions={data.pushSubscriptions}
+				vapidPublicKey={data.vapidPublicKey}
+			/>
+		{/if}
 
 		<!-- SECTION 4: EKSPOR DATA -->
 		<Card variant="default" padding="lg">

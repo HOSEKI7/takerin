@@ -15,7 +15,9 @@ import {
 	twoFactor,
 	incomeSource,
 	inAppNotification,
-	notificationDispatchLog
+	notificationDispatchLog,
+	pushSubscription,
+	notificationPreference
 } from './schema';
 import {
 	getUserSettingsWithProfile,
@@ -38,6 +40,8 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 		db = getDb(proxy.env.DB);
 
 		// Clean up tables
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_preference;');
+		await proxy.env.DB.exec('DROP TABLE IF EXISTS push_subscription;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS notification_dispatch_log;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS in_app_notification;');
 		await proxy.env.DB.exec('DROP TABLE IF EXISTS app_feedback;');
@@ -298,6 +302,33 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 			sentAt: new Date()
 		});
 
+		await db.insert(pushSubscription).values({
+			id: 'psub-1',
+			userId: testUserId,
+			endpoint: 'https://fcm.googleapis.com/fcm/send/delete-test-1',
+			p256dh: 'p256dh-test-key',
+			auth: 'auth-test-key',
+			deviceLabel: 'Chrome · macOS',
+			createdAt: new Date(),
+			updatedAt: new Date()
+		});
+
+		await db.insert(notificationPreference).values({
+			id: 'npref-1',
+			userId: testUserId,
+			pushEnabled: true,
+			dailyExpenseReminder: true,
+			dailyReminderHour: 20,
+			paydayReminder: true,
+			hMinusLockReminder: true,
+			budgetAlertThreshold: 80,
+			savingsMilestoneEnabled: true,
+			blogUpdatesEnabled: true,
+			timezone: 'Asia/Jakarta',
+			createdAt: new Date(),
+			updatedAt: new Date()
+		});
+
 		await deleteUserData(proxy.env.DB, testUserId, 'budi@example.com');
 
 		// Verify user row is gone
@@ -326,6 +357,10 @@ describe('Settings D1 Database Operations (Seam 2)', () => {
 		expect(notifs.length).toBe(0);
 		const dispatchLogs = await db.select().from(notificationDispatchLog);
 		expect(dispatchLogs.length).toBe(0);
+		const pushSubs = await db.select().from(pushSubscription);
+		expect(pushSubs.length).toBe(0);
+		const pushPrefs = await db.select().from(notificationPreference);
+		expect(pushPrefs.length).toBe(0);
 	});
 
 	it('succeeds gracefully even if optional tables like app_feedback do not exist', async () => {
