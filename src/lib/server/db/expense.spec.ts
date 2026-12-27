@@ -403,4 +403,209 @@ describe('Expense D1 Database & Domain Operations (Seam 2)', () => {
 		});
 		expect(totalCat1).toBe(1);
 	});
+
+	it('supports multi-category filtering, case-insensitive name search with escaping, and sorting', async () => {
+		const testUserId = 'test-exp-search-sort-' + Date.now();
+		const periodId = 'period-search-sort-' + Date.now();
+		const now = new Date();
+
+		await db.insert(user).values({
+			id: testUserId,
+			name: 'Tester Search Sort',
+			email: `tester-ss-${Date.now()}@example.com`,
+			emailVerified: true,
+			onboardingCompleted: true,
+			role: 'user',
+			createdAt: now,
+			updatedAt: now
+		});
+
+		await db.insert(monthlyPeriod).values({
+			id: periodId,
+			userId: testUserId,
+			startDate: '2026-10-01',
+			endDate: '2026-10-31',
+			payDay: 1,
+			totalIncome: 10000000,
+			status: 'active',
+			createdAt: now
+		});
+
+		const catFood = 'cat-food-' + Date.now();
+		const catTransport = 'cat-transport-' + Date.now();
+		const catBills = 'cat-bills-' + Date.now();
+
+		await db.insert(category).values([
+			{
+				id: catFood,
+				userId: testUserId,
+				periodId,
+				name: 'Makan',
+				percentage: 40,
+				isSavings: false,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			},
+			{
+				id: catTransport,
+				userId: testUserId,
+				periodId,
+				name: 'Transportasi',
+				percentage: 30,
+				isSavings: false,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			},
+			{
+				id: catBills,
+				userId: testUserId,
+				periodId,
+				name: 'Tagihan',
+				percentage: 30,
+				isSavings: false,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			}
+		]);
+
+		await createExpense(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryId: catFood,
+			name: 'Kopi Susu Gula Aren',
+			amount: 25000,
+			date: '2026-10-02'
+		});
+		await createExpense(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryId: catTransport,
+			name: 'Bensin 100% Pertamax',
+			amount: 100000,
+			date: '2026-10-05'
+		});
+		await createExpense(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryId: catBills,
+			name: 'Listrik_Rumah',
+			amount: 500000,
+			date: '2026-10-01'
+		});
+		await createExpense(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryId: catFood,
+			name: 'Kopi Hitam Tubruk',
+			amount: 12000,
+			date: '2026-10-08'
+		});
+
+		// Multi-category filter (food + transport)
+		const multiCat = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryIds: [catFood, catTransport]
+		});
+		expect(multiCat).toHaveLength(3);
+		expect(multiCat.every((e) => e.categoryId === catFood || e.categoryId === catTransport)).toBe(
+			true
+		);
+		expect(
+			await countExpenses(proxy.env.DB, {
+				userId: testUserId,
+				periodId,
+				categoryIds: [catFood, catTransport]
+			})
+		).toBe(3);
+
+		// Case-insensitive search
+		const coffeeSearch = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			search: 'KOPI'
+		});
+		expect(coffeeSearch.map((e) => e.name)).toEqual(['Kopi Hitam Tubruk', 'Kopi Susu Gula Aren']);
+		expect(
+			await countExpenses(proxy.env.DB, {
+				userId: testUserId,
+				periodId,
+				search: 'kopi'
+			})
+		).toBe(2);
+
+		// Wildcard escaping (% and _ must match literally, not act as SQL wildcards)
+		const percentSearch = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			search: '100%'
+		});
+		expect(percentSearch.map((e) => e.name)).toEqual(['Bensin 100% Pertamax']);
+
+		const underscoreSearch = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			search: 'listrik_rumah'
+		});
+		expect(underscoreSearch.map((e) => e.name)).toEqual(['Listrik_Rumah']);
+
+		const noWildcardMatch = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			search: '%'
+		});
+		expect(noWildcardMatch.map((e) => e.name)).toEqual(['Bensin 100% Pertamax']);
+
+		// Sorting: newest, oldest, highest, lowest
+		const newest = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			sort: 'newest'
+		});
+		expect(newest.map((e) => e.date)).toEqual([
+			'2026-10-08',
+			'2026-10-05',
+			'2026-10-02',
+			'2026-10-01'
+		]);
+
+		const oldest = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			sort: 'oldest'
+		});
+		expect(oldest.map((e) => e.date)).toEqual([
+			'2026-10-01',
+			'2026-10-02',
+			'2026-10-05',
+			'2026-10-08'
+		]);
+
+		const highest = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			sort: 'highest'
+		});
+		expect(highest.map((e) => e.amount)).toEqual([500000, 100000, 25000, 12000]);
+
+		const lowest = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			sort: 'lowest'
+		});
+		expect(lowest.map((e) => e.amount)).toEqual([12000, 25000, 100000, 500000]);
+
+		// Combined search + multi-category + sort
+		const combined = await getExpenses(proxy.env.DB, {
+			userId: testUserId,
+			periodId,
+			categoryIds: [catFood, catBills],
+			search: 'kopi',
+			sort: 'lowest'
+		});
+		expect(combined.map((e) => e.amount)).toEqual([12000, 25000]);
+	});
 });

@@ -145,6 +145,35 @@ describe('Category History Routes & Component Rendering (Seam 3 - Issue #58)', (
 				categoryId: 'c-1'
 			});
 		});
+
+		it('passes q and sort query params when loading category history expenses', async () => {
+			mockGetCompletedCategoryDetail.mockResolvedValue({
+				period: { id: 'p-1', status: 'completed' },
+				category: { id: 'c-1', name: 'Kebutuhan' }
+			});
+			mockGetExpenses.mockResolvedValue([]);
+			mockCountExpenses.mockResolvedValue(0);
+
+			const mockEvent = {
+				locals: { user: mockUser },
+				platform: { env: { DB: mockD1 } },
+				params: { periodId: 'p-1', categoryId: 'c-1' },
+				url: new URL('http://localhost/history/p-1/categories/c-1?q=sayur&sort=highest')
+			} as unknown as Parameters<typeof load>[0];
+
+			const result = (await load(mockEvent)) as { searchQuery: string; sort: string };
+			expect(result.searchQuery).toBe('sayur');
+			expect(result.sort).toBe('highest');
+			expect(mockGetExpenses).toHaveBeenCalledWith(mockD1, {
+				userId: mockUser.id,
+				periodId: 'p-1',
+				categoryId: 'c-1',
+				search: 'sayur',
+				sort: 'highest',
+				limit: 50,
+				offset: 0
+			});
+		});
 	});
 
 	describe('Category History Detail Page Component (+page.svelte)', () => {
@@ -346,7 +375,9 @@ describe('Category History Routes & Component Rendering (Seam 3 - Issue #58)', (
 			});
 
 			expect(html).toContain('Belum Ada Catatan Pengeluaran');
-			expect(html).toContain('Tidak ada catatan pengeluaran untuk kategori ini pada periode terkait');
+			expect(html).toContain(
+				'Tidak ada catatan pengeluaran untuk kategori ini pada periode terkait'
+			);
 		});
 
 		it('renders "Muat Lebih Banyak" button when totalCount exceeds displayed expenses (Issue #60)', () => {
@@ -449,6 +480,47 @@ describe('Category History Routes & Component Rendering (Seam 3 - Issue #58)', (
 			});
 
 			expect(html).not.toContain('Muat Lebih Banyak');
+		});
+
+		it('renders ExpenseFilterBar without category dropdown on category history detail', () => {
+			const { html } = render(CategoryHistoryDetailPage, {
+				props: {
+					data: {
+						user: mockUser,
+						period: {
+							id: 'p-1',
+							startDate: '2026-01-25',
+							endDate: '2026-02-24',
+							payDay: 25,
+							totalIncome: 10000000,
+							status: 'completed'
+						},
+						category: {
+							id: 'c-1',
+							name: 'Kebutuhan',
+							percentage: 50,
+							allocation: 5000000,
+							spent: 100000,
+							balance: 4900000,
+							spentPercentage: 2,
+							isSavings: false,
+							status: 'active'
+						},
+						expenses: [],
+						totalCount: 0,
+						searchQuery: 'tidakada',
+						sort: 'oldest'
+					},
+					params: { periodId: 'p-1', categoryId: 'c-1' },
+					form: null
+				} as unknown as PageProps
+			});
+
+			expect(html).toContain('data-testid="expense-filter-bar"');
+			expect(html).not.toContain('data-testid="expense-category-filter-trigger"');
+			expect(html).toContain('data-testid="expense-sort-trigger"');
+			expect(html).toContain('Terlama');
+			expect(html).toContain('Tidak ada pengeluaran yang cocok');
 		});
 	});
 });

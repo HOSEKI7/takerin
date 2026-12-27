@@ -3,6 +3,12 @@ import { redirect, fail } from '@sveltejs/kit';
 import { getDashboardData } from '#lib/server/db/dashboard.js';
 import { getExpenses, countExpenses, deleteExpense } from '#lib/server/db/expense.js';
 import { calculatePagination } from '#lib/pagination.js';
+import {
+	parseCategoryIds,
+	parseExpenseSearch,
+	parseExpenseSort,
+	serializeCategoryIds
+} from '#lib/validation/expense.js';
 
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	if (!locals.user) {
@@ -21,15 +27,29 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 			limit: 15,
 			totalPages: 1,
 			hasMore: false,
-			selectedCategory: ''
+			selectedCategory: '',
+			selectedCategories: [] as string[],
+			searchQuery: '',
+			sort: 'newest' as const
 		};
 	}
 
-	const selectedCategory = url.searchParams.get('category') ?? '';
+	const selectedCategories = parseCategoryIds(url.searchParams, ['category']);
+	const selectedCategory = serializeCategoryIds(selectedCategories) ?? '';
+	const searchQuery = parseExpenseSearch(url.searchParams.get('q'));
+	const sort = parseExpenseSort(url.searchParams.get('sort'));
+	const hasNarrowingFilters = selectedCategories.length > 0 || searchQuery.length > 0;
 	const limit = 15;
 	const pageParam = url.searchParams.get('page');
 	const parsedPage = parseInt(pageParam ?? '1', 10);
 	const isFirstPage = !parsedPage || parsedPage <= 1;
+
+	const filterCriteria = {
+		userId: locals.user.id,
+		...(selectedCategories.length === 1 ? { categoryId: selectedCategories[0] } : {}),
+		...(selectedCategories.length > 1 ? { categoryIds: selectedCategories } : {}),
+		...(searchQuery ? { search: searchQuery } : {})
+	};
 
 	// Fast-path: When activePeriod is known and requesting page 1, fetch dashboardData, counts, and expenses concurrently
 	if (locals.activePeriod && isFirstPage) {
@@ -39,11 +59,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 			}),
 			Promise.all([
 				countExpenses(platform.env.DB, {
-					userId: locals.user.id,
-					periodId: locals.activePeriod.id,
-					categoryId: selectedCategory || undefined
+					...filterCriteria,
+					periodId: locals.activePeriod.id
 				}),
-				selectedCategory
+				hasNarrowingFilters
 					? countExpenses(platform.env.DB, {
 							userId: locals.user.id,
 							periodId: locals.activePeriod.id
@@ -51,9 +70,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 					: Promise.resolve(0)
 			]),
 			getExpenses(platform.env.DB, {
-				userId: locals.user.id,
+				...filterCriteria,
 				periodId: locals.activePeriod.id,
-				categoryId: selectedCategory || undefined,
+				...(sort !== 'newest' ? { sort } : {}),
 				limit,
 				offset: 0
 			})
@@ -65,7 +84,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 
 		const totalCount = counts[0];
 		const rawAllCount = counts[1];
-		const allExpensesCount = selectedCategory ? rawAllCount : totalCount;
+		const allExpensesCount = hasNarrowingFilters ? rawAllCount : totalCount;
 		const pagination = calculatePagination({
 			pageParam,
 			totalCount,
@@ -83,7 +102,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 			limit: pagination.limit,
 			totalPages: pagination.totalPages,
 			hasMore: pagination.hasMore,
-			selectedCategory
+			selectedCategory,
+			selectedCategories,
+			searchQuery,
+			sort
 		};
 	}
 
@@ -99,11 +121,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 
 	const [totalCount, rawAllCount] = await Promise.all([
 		countExpenses(platform.env.DB, {
-			userId: locals.user.id,
-			periodId: dashboardData.period.id,
-			categoryId: selectedCategory || undefined
+			...filterCriteria,
+			periodId: dashboardData.period.id
 		}),
-		selectedCategory
+		hasNarrowingFilters
 			? countExpenses(platform.env.DB, {
 					userId: locals.user.id,
 					periodId: dashboardData.period.id
@@ -111,7 +132,7 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 			: Promise.resolve(0)
 	]);
 
-	const allExpensesCount = selectedCategory ? rawAllCount : totalCount;
+	const allExpensesCount = hasNarrowingFilters ? rawAllCount : totalCount;
 	const pagination = calculatePagination({
 		pageParam,
 		totalCount,
@@ -119,9 +140,9 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	});
 
 	const expenses = await getExpenses(platform.env.DB, {
-		userId: locals.user.id,
+		...filterCriteria,
 		periodId: dashboardData.period.id,
-		categoryId: selectedCategory || undefined,
+		...(sort !== 'newest' ? { sort } : {}),
 		limit: pagination.limit,
 		offset: pagination.offset
 	});
@@ -137,7 +158,10 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 		limit: pagination.limit,
 		totalPages: pagination.totalPages,
 		hasMore: pagination.hasMore,
-		selectedCategory
+		selectedCategory,
+		selectedCategories,
+		searchQuery,
+		sort
 	};
 };
 

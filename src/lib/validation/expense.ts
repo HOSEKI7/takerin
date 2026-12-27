@@ -184,6 +184,63 @@ export function validateExpenseInput(input: unknown): ExpenseValidationResult {
 	};
 }
 
+export const EXPENSE_SORT_OPTIONS = ['newest', 'oldest', 'highest', 'lowest'] as const;
+export type ExpenseSort = (typeof EXPENSE_SORT_OPTIONS)[number];
+
+/**
+ * Parses and validates an expense sort parameter against the allowed whitelist.
+ */
+export function parseExpenseSort(raw: string | null | undefined): ExpenseSort {
+	if (!raw) return 'newest';
+	const normalized = raw.trim().toLowerCase();
+	if ((EXPENSE_SORT_OPTIONS as readonly string[]).includes(normalized)) {
+		return normalized as ExpenseSort;
+	}
+	return 'newest';
+}
+
+/**
+ * Parses selected category IDs from URLSearchParams.
+ * Supports repeated params (`?category=a&category=b`) and comma-separated values (`?category=a,b`).
+ */
+export function parseCategoryIds(
+	searchParams: URLSearchParams,
+	keys: string[] = ['category']
+): string[] {
+	const result: string[] = [];
+	const seen = new Set<string>();
+
+	for (const key of keys) {
+		for (const raw of searchParams.getAll(key)) {
+			for (const part of raw.split(',')) {
+				const trimmed = part.trim();
+				if (trimmed.length > 0 && !seen.has(trimmed)) {
+					seen.add(trimmed);
+					result.push(trimmed);
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+/**
+ * Serializes category IDs for compact URL query strings.
+ */
+export function serializeCategoryIds(categoryIds: string[]): string | null {
+	const cleaned = [...new Set(categoryIds.map((id) => id.trim()).filter(Boolean))];
+	return cleaned.length > 0 ? cleaned.join(',') : null;
+}
+
+/**
+ * Normalizes expense search query (trims and caps length to match expense name limit).
+ */
+export function parseExpenseSearch(raw: string | null | undefined): string {
+	if (!raw) return '';
+	return raw.trim().slice(0, 100);
+}
+
 /**
  * Checks if the expense amount causes the category balance to drop below zero.
  */

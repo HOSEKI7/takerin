@@ -442,6 +442,50 @@ describe('Expenses Route Server Handlers (Seam 3)', () => {
 			});
 		});
 
+		it('supports multi-category filter, search query, and sort order on /expenses loader', async () => {
+			mockGetDashboardData.mockResolvedValue({
+				period: { id: 'p-1' },
+				categories: [
+					{ id: 'c-1', name: 'Makan', status: 'active' },
+					{ id: 'c-2', name: 'Transportasi', status: 'active' }
+				]
+			});
+			mockGetExpenses.mockResolvedValue([]);
+			mockCountExpenses.mockResolvedValueOnce(2).mockResolvedValueOnce(10);
+
+			const mockEvent = {
+				locals: { user: { id: 'u-1' } },
+				platform: { env: { DB: {} as unknown as D1Database } },
+				url: new URL('http://localhost/expenses?category=c-1,c-2&q=kopi&sort=highest')
+			} as unknown as Parameters<typeof loadList>[0];
+
+			const data = (await loadList(mockEvent)) as {
+				selectedCategories: string[];
+				searchQuery: string;
+				sort: string;
+				totalCount: number;
+				allExpensesCount: number;
+			};
+
+			expect(data.selectedCategories).toEqual(['c-1', 'c-2']);
+			expect(data.searchQuery).toBe('kopi');
+			expect(data.sort).toBe('highest');
+			expect(data.totalCount).toBe(2);
+			expect(data.allExpensesCount).toBe(10);
+			expect(mockGetExpenses).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					userId: 'u-1',
+					periodId: 'p-1',
+					categoryIds: ['c-1', 'c-2'],
+					search: 'kopi',
+					sort: 'highest',
+					limit: 15,
+					offset: 0
+				})
+			);
+		});
+
 		it('deletes expense when requested by owner', async () => {
 			mockDeleteExpense.mockResolvedValue({ success: true });
 

@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateCalculatorExpression, validateExpenseInput, isOverBudget } from './expense.js';
+import {
+	evaluateCalculatorExpression,
+	validateExpenseInput,
+	isOverBudget,
+	parseExpenseSort,
+	parseCategoryIds,
+	serializeCategoryIds,
+	parseExpenseSearch
+} from './expense.js';
 
 describe('Expense Calculator & Validation (Seam 1)', () => {
 	describe('evaluateCalculatorExpression', () => {
@@ -121,6 +129,47 @@ describe('Expense Calculator & Validation (Seam 1)', () => {
 			expect(isOverBudget(50000, 50000)).toBe(false);
 			expect(isOverBudget(40000, 50000)).toBe(false);
 			expect(isOverBudget(0, 0)).toBe(false);
+		});
+	});
+
+	describe('query filter parsers', () => {
+		it('parses allowed sort values and falls back to newest for invalid inputs', () => {
+			expect(parseExpenseSort('newest')).toBe('newest');
+			expect(parseExpenseSort('oldest')).toBe('oldest');
+			expect(parseExpenseSort('highest')).toBe('highest');
+			expect(parseExpenseSort('LOWEST')).toBe('lowest');
+			expect(parseExpenseSort('invalid')).toBe('newest');
+			expect(parseExpenseSort(null)).toBe('newest');
+			expect(parseExpenseSort('')).toBe('newest');
+		});
+
+		it('parses single, comma-separated, and repeated category query params without duplicates', () => {
+			expect(parseCategoryIds(new URLSearchParams(''))).toEqual([]);
+			expect(parseCategoryIds(new URLSearchParams('category=c1'))).toEqual(['c1']);
+			expect(parseCategoryIds(new URLSearchParams('category=c1,c2,c1'))).toEqual(['c1', 'c2']);
+			expect(parseCategoryIds(new URLSearchParams('category=c1&category=c2, c3'))).toEqual([
+				'c1',
+				'c2',
+				'c3'
+			]);
+			expect(
+				parseCategoryIds(new URLSearchParams('categoryId=c1&category=c2'), [
+					'categoryId',
+					'category'
+				])
+			).toEqual(['c1', 'c2']);
+		});
+
+		it('serializes unique category ids cleanly for URLs', () => {
+			expect(serializeCategoryIds([])).toBeNull();
+			expect(serializeCategoryIds(['c1'])).toBe('c1');
+			expect(serializeCategoryIds(['c1', 'c2', 'c1'])).toBe('c1,c2');
+		});
+
+		it('trims and caps expense search queries at 100 chars', () => {
+			expect(parseExpenseSearch(null)).toBe('');
+			expect(parseExpenseSearch('  kopi susu  ')).toBe('kopi susu');
+			expect(parseExpenseSearch('a'.repeat(150))).toHaveLength(100);
 		});
 	});
 });

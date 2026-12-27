@@ -2,12 +2,14 @@
 	import type { PageProps } from './$types.js';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import ExpenseFilterBar from '#lib/components/ExpenseFilterBar.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupiah, formatDate } from '#lib/validation/onboarding.js';
+	import { serializeCategoryIds, type ExpenseSort } from '#lib/validation/expense.js';
 	import { t, getLocale } from '#lib/i18n/index.js';
 	import { notifySuccess } from '#lib/notifications/toast.js';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { page, navigating } from '$app/state';
 	import { enhance } from '$app/forms';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
@@ -16,7 +18,8 @@
 		Coins01Icon,
 		PiggyBankIcon,
 		ArrowLeft01Icon,
-		ArrowRight01Icon
+		ArrowRight01Icon,
+		Search01Icon
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
@@ -24,6 +27,19 @@
 	let deleteCandidateId = $state<string | null>(null);
 	let isDeleting = $state(false);
 	let deleteError = $state<string | null>(null);
+
+	const selectedCategories = $derived(
+		data.selectedCategories ??
+			(data.selectedCategory ? data.selectedCategory.split(',').filter(Boolean) : [])
+	);
+	const searchQuery = $derived(data.searchQuery ?? '');
+	const currentSort = $derived<ExpenseSort>(data.sort ?? 'newest');
+	const hasActiveNarrowingFilters = $derived(
+		searchQuery.trim().length > 0 || selectedCategories.length > 0
+	);
+	const isNavigating = $derived(
+		Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname)
+	);
 
 	function goToPage(targetPage: number) {
 		if (targetPage < 1 || targetPage > data.totalPages || targetPage === data.page) return;
@@ -33,17 +49,37 @@
 		goto(url.toString());
 	}
 
-	function handleCategoryFilter(categoryId: string) {
+	function handleFilterChange(next: { search: string; categories: string[]; sort: ExpenseSort }) {
 		const url = new URL(page.url.href);
-		if (categoryId) {
-			url.searchParams.set('category', categoryId);
+
+		if (next.search) {
+			url.searchParams.set('q', next.search);
+		} else {
+			url.searchParams.delete('q');
+		}
+
+		const serializedCategories = serializeCategoryIds(next.categories);
+		if (serializedCategories) {
+			url.searchParams.set('category', serializedCategories);
 		} else {
 			url.searchParams.delete('category');
 		}
-		// Reset pagination back to page 1
+
+		if (next.sort && next.sort !== 'newest') {
+			url.searchParams.set('sort', next.sort);
+		} else {
+			url.searchParams.delete('sort');
+		}
+
+		// Reset pagination back to page 1 when filters or sort order change
 		url.searchParams.delete('page');
+
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto(url.toString());
+		goto(url.toString(), { replace: true, reset: false });
+	}
+
+	function resetFilters() {
+		handleFilterChange({ search: '', categories: [], sort: 'newest' });
 	}
 </script>
 
@@ -66,7 +102,7 @@
 						class="rounded-xl border border-fog bg-fog/40 px-3.5 py-2 dark:border-dark-border dark:bg-dark-card"
 					>
 						<span class="text-slate dark:text-pebble">{t('dashboard.totalSpent')}: </span>
-						<span class="font-extrabold text-obsidian dark:text-paper"
+						<span class="font-extrabold text-obsidian tabular-nums dark:text-paper"
 							>{formatRupiah(data.summary.totalSpent)}</span
 						>
 					</div>
@@ -75,7 +111,7 @@
 					>
 						<span class="text-slate dark:text-pebble">{t('dashboard.remainingBudget')}: </span>
 						<span
-							class="font-extrabold {data.summary.remaining < 0
+							class="font-extrabold tabular-nums {data.summary.remaining < 0
 								? 'text-alarm-red'
 								: 'text-forest-ink dark:text-lime-voltage'}"
 						>
@@ -93,46 +129,16 @@
 		</div>
 	</div>
 
-	<!-- CATEGORY FILTER BAR -->
-	<div
-		class="mb-6 flex scrollbar-none items-center gap-2 overflow-x-auto pb-2"
-		role="tablist"
-		aria-label={t('expenses.filterByCategory')}
-	>
-		<button
-			type="button"
-			role="tab"
-			aria-selected={!data.selectedCategory}
-			class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition {data.selectedCategory ===
-			''
-				? 'bg-forest-ink text-paper dark:bg-lime-voltage dark:text-forest-ink'
-				: 'border border-fog bg-paper text-charcoal hover:bg-fog dark:border-dark-border dark:bg-dark-card dark:text-linen-mist'}"
-			onclick={() => handleCategoryFilter('')}
-		>
-			<span>{t('common.all')}</span>
-			<span class="py-0.2 rounded-full bg-paper/20 px-1.5 text-[10px] dark:bg-dark-surface/40">
-				{data.allExpensesCount ?? data.totalCount}
-			</span>
-		</button>
-
-		{#each data.categories as cat (cat.id)}
-			{@const isSelected = data.selectedCategory === cat.id}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={isSelected}
-				class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition {isSelected
-					? 'bg-forest-ink text-paper dark:bg-lime-voltage dark:text-forest-ink'
-					: 'border border-fog bg-paper text-charcoal hover:bg-fog dark:border-dark-border dark:bg-dark-card dark:text-linen-mist'}"
-				onclick={() => handleCategoryFilter(cat.id)}
-			>
-				<span>{cat.name}</span>
-				{#if cat.isSavings}
-					<span class="text-[10px] text-spruce dark:text-lime-voltage">★</span>
-				{/if}
-			</button>
-		{/each}
-	</div>
+	<!-- COMPACT SEARCH, MULTI-CATEGORY & SORT BAR -->
+	<ExpenseFilterBar
+		categories={data.categories}
+		{selectedCategories}
+		{searchQuery}
+		sort={currentSort}
+		totalCount={data.totalCount}
+		{isNavigating}
+		onChange={handleFilterChange}
+	/>
 
 	<!-- EXPENSES LIST -->
 	{#if data.expenses.length === 0}
@@ -141,18 +147,36 @@
 			<div
 				class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-linen-mist dark:bg-spruce/60"
 			>
-				<HugeiconsIcon icon={Coins01Icon} class="h-6 w-6 text-forest-ink dark:text-lime-voltage" />
+				{#if hasActiveNarrowingFilters}
+					<HugeiconsIcon
+						icon={Search01Icon}
+						class="h-6 w-6 text-forest-ink dark:text-lime-voltage"
+					/>
+				{:else}
+					<HugeiconsIcon
+						icon={Coins01Icon}
+						class="h-6 w-6 text-forest-ink dark:text-lime-voltage"
+					/>
+				{/if}
 			</div>
 			<h2 class="mt-4 text-lg font-bold text-forest-ink dark:text-linen-mist">
-				{t('expenses.noExpenses')}
+				{hasActiveNarrowingFilters ? t('expenses.noFilterResultsTitle') : t('expenses.noExpenses')}
 			</h2>
 			<p class="mx-auto mt-2 max-w-md text-xs text-charcoal sm:text-sm dark:text-pebble">
-				{data.selectedCategory ? t('expenses.noExpenses') : t('dashboard.noExpensesHelp')}
+				{hasActiveNarrowingFilters
+					? t('expenses.noFilterResultsDesc')
+					: t('dashboard.noExpensesHelp')}
 			</p>
-			<div class="mt-5">
-				<a href={resolve('/(app)/expenses/new')}>
-					<Button variant="primary" size="md">{t('expenses.newExpenseButton')}</Button>
-				</a>
+			<div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+				{#if hasActiveNarrowingFilters}
+					<Button variant="secondary" size="md" onclick={resetFilters}>
+						{t('expenses.resetFilters')}
+					</Button>
+				{:else}
+					<a href={resolve('/(app)/expenses/new')}>
+						<Button variant="primary" size="md">{t('expenses.newExpenseButton')}</Button>
+					</a>
+				{/if}
 			</div>
 		</Card>
 	{:else}
@@ -195,7 +219,7 @@
 							{/if}
 						</div>
 						<p
-							class="shrink-0 text-sm font-black tracking-tight text-forest-ink sm:text-base dark:text-lime-voltage"
+							class="shrink-0 text-sm font-black tracking-tight text-forest-ink tabular-nums sm:text-base dark:text-lime-voltage"
 						>
 							{formatRupiah(exp.amount)}
 						</p>
@@ -257,7 +281,7 @@
 			</Button>
 
 			<!-- Status Halaman -->
-			<span class="text-xs font-medium text-slate dark:text-pebble">
+			<span class="text-xs font-medium text-slate tabular-nums dark:text-pebble">
 				{t('expenses.pagination.pageOf', { current: data.page, total: data.totalPages })}
 			</span>
 

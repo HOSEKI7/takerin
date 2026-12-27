@@ -126,4 +126,49 @@ describe('Expenses Page Component (Issue #63 Compact Rows & Pagination)', () => 
 		expect(html).toMatch(/<button[^>]*disabled[^>]*aria-label="Sebelumnya"/);
 		expect(html).toMatch(/<button[^>]*disabled[^>]*aria-label="Berikutnya"/);
 	});
+
+	it('renders compact ExpenseFilterBar with search input, multi-category trigger, and sort trigger', () => {
+		const { html } = render(ExpensesPage, {
+			props: {
+				data: {
+					...mockData,
+					selectedCategories: ['c-1', 'c-2'],
+					searchQuery: 'Nasi',
+					sort: 'highest'
+				} as unknown as PageProps['data'],
+				params: {} as PageProps['params'],
+				form: null
+			}
+		});
+
+		expect(html).toContain('data-testid="expense-filter-bar"');
+		expect(html).toContain('placeholder="Cari pengeluaran berdasarkan nama..."');
+		expect(html).toContain('data-testid="expense-category-filter-trigger"');
+		expect(html).toContain('data-testid="expense-sort-trigger"');
+		expect(html).toContain('Terbesar');
+		expect(html).toContain('Reset filter');
+		expect(html).toContain('aria-label="Hapus filter Makan"');
+		expect(html).toContain('aria-label="Hapus filter Investasi"');
+	});
+
+	it('renders contextual empty state with reset button when filters yield no results', () => {
+		const { html } = render(ExpensesPage, {
+			props: {
+				data: {
+					...mockData,
+					expenses: [],
+					totalCount: 0,
+					totalPages: 1,
+					hasMore: false,
+					searchQuery: 'TidakAda',
+					selectedCategories: ['c-1']
+				} as unknown as PageProps['data'],
+				params: {} as PageProps['params'],
+				form: null
+			}
+		});
+
+		expect(html).toContain('Tidak ada pengeluaran yang cocok');
+		expect(html).toContain('Reset filter');
+	});
 });

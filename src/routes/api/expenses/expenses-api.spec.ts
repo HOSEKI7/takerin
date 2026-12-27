@@ -202,4 +202,41 @@ describe('GET /api/expenses Route Handler (Issue #41)', () => {
 		expect(json.offset).toBe(15);
 		expect(json.limit).toBe(15);
 	});
+
+	it('forwards search (q), sort, and multi-category query params to DB layer', async () => {
+		mockGetExpenses.mockResolvedValue([]);
+		mockCountExpenses.mockResolvedValue(0);
+
+		const url = new URL(
+			'http://localhost/api/expenses?periodId=p-1&category=c-1,c-2&q=kopi&sort=highest&limit=10&offset=0'
+		);
+		const res = await GET({
+			locals: { user: { id: 'u-1' } },
+			platform: { env: { DB: {} as unknown as D1Database } },
+			url
+		} as unknown as Parameters<typeof GET>[0]);
+
+		expect(res.status).toBe(200);
+		expect(mockGetExpenses).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				userId: 'u-1',
+				periodId: 'p-1',
+				categoryIds: ['c-1', 'c-2'],
+				search: 'kopi',
+				sort: 'highest',
+				limit: 10,
+				offset: 0
+			})
+		);
+		expect(mockCountExpenses).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				userId: 'u-1',
+				periodId: 'p-1',
+				categoryIds: ['c-1', 'c-2'],
+				search: 'kopi'
+			})
+		);
+	});
 });

@@ -4,11 +4,14 @@
 	import Card from '#lib/components/Card.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
+	import ExpenseFilterBar from '#lib/components/ExpenseFilterBar.svelte';
 	import { resolve } from '$app/paths';
 	import { formatRupiah, formatDate } from '#lib/validation/onboarding.js';
+	import { serializeCategoryIds, type ExpenseSort } from '#lib/validation/expense.js';
 	import { t, getLocale } from '#lib/i18n/index.js';
-	import { onMount } from 'svelte';
-	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page, navigating } from '$app/state';
+	import { onMount, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Wallet01Icon,
@@ -16,10 +19,74 @@
 		PiggyBankIcon,
 		AiChat02Icon,
 		Alert02Icon,
-		ArrowRight02Icon
+		ArrowRight02Icon,
+		ArrowLeft01Icon,
+		ArrowRight01Icon,
+		Search01Icon,
+		Invoice01Icon
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
+
+	const periodExpenses = $derived(data.expenses ?? []);
+	const totalExpensesCount = $derived(data.totalCount ?? periodExpenses.length);
+	const currentPage = $derived(data.page ?? 1);
+	const totalPages = $derived(data.totalPages ?? 1);
+	const selectedCategories = $derived(data.selectedCategories ?? []);
+	const searchQuery = $derived(data.searchQuery ?? '');
+	const currentSort = $derived<ExpenseSort>(data.sort ?? 'newest');
+	const hasActiveNarrowingFilters = $derived(
+		searchQuery.trim().length > 0 || selectedCategories.length > 0
+	);
+	const isNavigating = $derived(
+		Boolean(navigating.to && navigating.to.url.pathname === page.url.pathname)
+	);
+
+	function handleExpenseFilterChange(next: {
+		search: string;
+		categories: string[];
+		sort: ExpenseSort;
+	}) {
+		const url = new URL(page.url.href);
+		if (next.search) {
+			url.searchParams.set('q', next.search);
+		} else {
+			url.searchParams.delete('q');
+		}
+
+		const serialized = serializeCategoryIds(next.categories);
+		if (serialized) {
+			url.searchParams.set('category', serialized);
+		} else {
+			url.searchParams.delete('category');
+		}
+
+		if (next.sort && next.sort !== 'newest') {
+			url.searchParams.set('sort', next.sort);
+		} else {
+			url.searchParams.delete('sort');
+		}
+
+		url.searchParams.delete('page');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(url.toString(), { replace: true, reset: false });
+	}
+
+	function resetExpenseFilters() {
+		handleExpenseFilterChange({ search: '', categories: [], sort: 'newest' });
+	}
+
+	function goToPage(targetPage: number) {
+		if (targetPage < 1 || targetPage > totalPages || targetPage === currentPage) return;
+		const url = new URL(page.url.href);
+		url.searchParams.set('page', String(targetPage));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto(url.toString(), { reset: false }).then(() => {
+			if (typeof document !== 'undefined') {
+				document.getElementById('period-expenses')?.scrollIntoView({ behavior: 'smooth' });
+			}
+		});
+	}
 
 	// AI summary state
 	let aiSummary = $state<string | null>(untrack(() => data.period.aiSummary));
@@ -314,14 +381,18 @@
 						periodId: data.period.id,
 						categoryId: cat.id
 					})}
-					class="group block rounded-lg transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-ink dark:focus-visible:ring-lime-voltage"
+					class="group block rounded-lg transition-transform focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none dark:focus-visible:ring-lime-voltage"
 					aria-label={t('history.viewCategoryExpenses', { category: cat.name })}
 				>
-					<Card class="p-4 transition-all group-hover:border-pebble/70 group-hover:shadow-xs sm:p-5 dark:group-hover:border-slate/60">
+					<Card
+						class="p-4 transition-all group-hover:border-pebble/70 group-hover:shadow-xs sm:p-5 dark:group-hover:border-slate/60"
+					>
 						<div class="flex items-start justify-between">
 							<div>
 								<div class="flex flex-wrap items-center gap-2">
-									<h3 class="font-bold text-obsidian transition-colors group-hover:text-forest-ink dark:text-paper dark:group-hover:text-lime-voltage">
+									<h3
+										class="font-bold text-obsidian transition-colors group-hover:text-forest-ink dark:text-paper dark:group-hover:text-lime-voltage"
+									>
 										{cat.name}
 									</h3>
 									{#if cat.isSavings}
@@ -361,7 +432,9 @@
 										{formatRupiah(cat.balance)}
 									</p>
 								</div>
-								<div class="text-slate transition-transform group-hover:translate-x-0.5 group-hover:text-forest-ink dark:text-pebble dark:group-hover:text-lime-voltage">
+								<div
+									class="text-slate transition-transform group-hover:translate-x-0.5 group-hover:text-forest-ink dark:text-pebble dark:group-hover:text-lime-voltage"
+								>
 									<HugeiconsIcon icon={ArrowRight02Icon} class="h-4 w-4" />
 								</div>
 							</div>
@@ -389,5 +462,167 @@
 				</a>
 			{/each}
 		</div>
+	</div>
+
+	<!-- Period Expenses Section (View-only with search, multi-category filter & sort) -->
+	<div id="period-expenses" class="scroll-mt-16 lg:scroll-mt-6">
+		<div class="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+			<div>
+				<h2 class="text-lg font-bold text-obsidian sm:text-xl dark:text-paper">
+					{t('history.periodExpensesTitle')}
+				</h2>
+				<p class="text-xs text-slate dark:text-pebble">
+					{t('history.periodExpensesSubtitle')}
+				</p>
+			</div>
+			{#if (data.allExpensesCount ?? totalExpensesCount) > 0}
+				<span
+					class="self-start rounded-full bg-fog px-3 py-1 text-xs font-semibold text-charcoal tabular-nums sm:self-auto dark:bg-dark-surface dark:text-linen-mist"
+				>
+					{t('history.totalExpensesCount', {
+						count: data.allExpensesCount ?? totalExpensesCount
+					})}
+				</span>
+			{/if}
+		</div>
+
+		<ExpenseFilterBar
+			categories={data.categories}
+			{selectedCategories}
+			{searchQuery}
+			sort={currentSort}
+			totalCount={totalExpensesCount}
+			{isNavigating}
+			onChange={handleExpenseFilterChange}
+		/>
+
+		{#if periodExpenses.length === 0}
+			<Card variant="tinted" padding="lg" class="text-center">
+				<div
+					class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-linen-mist dark:bg-spruce/60"
+				>
+					{#if hasActiveNarrowingFilters}
+						<HugeiconsIcon
+							icon={Search01Icon}
+							class="h-6 w-6 text-forest-ink dark:text-lime-voltage"
+						/>
+					{:else}
+						<HugeiconsIcon
+							icon={Invoice01Icon}
+							class="h-6 w-6 text-forest-ink dark:text-lime-voltage"
+						/>
+					{/if}
+				</div>
+				<h3 class="mt-4 text-base font-bold text-forest-ink sm:text-lg dark:text-linen-mist">
+					{hasActiveNarrowingFilters
+						? t('expenses.noFilterResultsTitle')
+						: t('history.noPeriodExpensesTitle')}
+				</h3>
+				<p class="mx-auto mt-2 max-w-md text-xs text-charcoal sm:text-sm dark:text-pebble">
+					{hasActiveNarrowingFilters
+						? t('expenses.noFilterResultsDesc')
+						: t('history.noPeriodExpensesDesc')}
+				</p>
+				{#if hasActiveNarrowingFilters}
+					<div class="mt-5">
+						<Button variant="secondary" size="sm" onclick={resetExpenseFilters}>
+							{t('expenses.resetFilters')}
+						</Button>
+					</div>
+				{/if}
+			</Card>
+		{:else}
+			<div class="space-y-2">
+				{#each periodExpenses as exp (exp.id)}
+					<div
+						class="flex flex-col justify-between rounded-xl border border-fog bg-paper p-3 sm:px-4 sm:py-2.5 dark:border-dark-border dark:bg-dark-card"
+					>
+						<div class="flex items-center justify-between gap-3">
+							<div class="flex min-w-0 items-center gap-2">
+								<div
+									class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md {exp.isSavings
+										? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
+										: 'bg-linen-mist text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
+								>
+									{#if exp.isSavings}
+										<HugeiconsIcon icon={PiggyBankIcon} size={13} />
+									{:else}
+										<HugeiconsIcon icon={Coins01Icon} size={13} />
+									{/if}
+								</div>
+								<h3 class="truncate text-sm font-bold text-obsidian sm:text-base dark:text-paper">
+									{exp.name}
+								</h3>
+								{#if exp.isSavings}
+									<span
+										class="py-0.2 shrink-0 rounded-full bg-spruce/10 px-1.5 text-[10px] font-bold text-spruce dark:bg-spruce/30 dark:text-lime-voltage"
+									>
+										{t('categories.savingsBadge')}
+									</span>
+								{/if}
+							</div>
+							<p
+								class="shrink-0 text-sm font-black tracking-tight text-forest-ink tabular-nums sm:text-base dark:text-lime-voltage"
+							>
+								{formatRupiah(exp.amount)}
+							</p>
+						</div>
+
+						<div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate dark:text-pebble">
+							<span
+								class="shrink-0 rounded-md bg-fog px-2 py-0.5 text-[10px] font-semibold text-charcoal dark:bg-dark-surface dark:text-linen-mist"
+							>
+								{exp.categoryName}
+							</span>
+							<span>•</span>
+							<span class="truncate">{formatDate(exp.date, getLocale())}</span>
+							{#if exp.time}
+								<span>{exp.time}</span>
+							{/if}
+							{#if exp.notes}
+								<span class="hidden truncate italic sm:inline">"{exp.notes}"</span>
+							{/if}
+						</div>
+					</div>
+				{/each}
+			</div>
+
+			{#if totalPages > 1}
+				<nav
+					class="mt-6 flex items-center justify-between border-t border-fog/80 pt-4 dark:border-dark-border"
+					aria-label={t('expenses.pagination.ariaNav')}
+				>
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						disabled={currentPage <= 1}
+						onclick={() => goToPage(currentPage - 1)}
+						class="flex items-center gap-1.5 text-xs font-semibold"
+						aria-label={t('expenses.pagination.previous')}
+					>
+						<HugeiconsIcon icon={ArrowLeft01Icon} size={15} />
+						<span>{t('expenses.pagination.previous')}</span>
+					</Button>
+
+					<span class="text-xs font-medium text-slate tabular-nums dark:text-pebble">
+						{t('expenses.pagination.pageOf', { current: currentPage, total: totalPages })}
+					</span>
+
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						disabled={currentPage >= totalPages}
+						onclick={() => goToPage(currentPage + 1)}
+						class="flex items-center gap-1.5 text-xs font-semibold"
+						aria-label={t('expenses.pagination.next')}
+					>
+						<span>{t('expenses.pagination.next')}</span>
+						<HugeiconsIcon icon={ArrowRight01Icon} size={15} />
+					</Button>
+				</nav>
+			{/if}
+		{/if}
 	</div>
 </main>

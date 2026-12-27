@@ -1,6 +1,7 @@
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, asc, desc, inArray, sql, type SQL } from 'drizzle-orm';
 import { getDb } from './index.js';
 import * as schema from './schema.js';
+import type { ExpenseSort } from '#lib/validation/expense.js';
 
 export interface ExpenseItem {
 	id: string;
@@ -112,31 +113,90 @@ export async function createExpense(
 	return { id, success: true };
 }
 
-export interface GetExpensesParams {
+export interface ExpenseFilterParams {
 	userId: string;
 	periodId: string;
 	categoryId?: string;
+	categoryIds?: string[];
+	search?: string;
+}
+
+export interface GetExpensesParams extends ExpenseFilterParams {
+	sort?: ExpenseSort;
 	limit?: number;
 	offset?: number;
 }
 
+function escapeLikePattern(value: string): string {
+	return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+}
+
+function buildExpenseConditions(params: ExpenseFilterParams): SQL[] {
+	const conditions: SQL[] = [
+		eq(schema.expense.userId, params.userId),
+		eq(schema.expense.periodId, params.periodId)
+	];
+
+	const effectiveCategoryIds = new Set<string>();
+	if (params.categoryId && params.categoryId.trim().length > 0) {
+		effectiveCategoryIds.add(params.categoryId.trim());
+	}
+	if (params.categoryIds) {
+		for (const id of params.categoryIds) {
+			const trimmed = id.trim();
+			if (trimmed.length > 0) effectiveCategoryIds.add(trimmed);
+		}
+	}
+
+	if (effectiveCategoryIds.size === 1) {
+		const [singleId] = effectiveCategoryIds;
+		conditions.push(eq(schema.expense.categoryId, singleId));
+	} else if (effectiveCategoryIds.size > 1) {
+		conditions.push(inArray(schema.expense.categoryId, [...effectiveCategoryIds]));
+	}
+
+	const trimmedSearch = params.search?.trim();
+	if (trimmedSearch && trimmedSearch.length > 0) {
+		const pattern = `%${escapeLikePattern(trimmedSearch.toLowerCase())}%`;
+		conditions.push(sql`lower(${schema.expense.name}) like ${pattern} escape '\\'`);
+	}
+
+	return conditions;
+}
+
+function getExpenseOrderBy(sort: ExpenseSort = 'newest') {
+	switch (sort) {
+		case 'oldest':
+			return [asc(schema.expense.date), asc(schema.expense.createdAt)];
+		case 'highest':
+			return [
+				desc(schema.expense.amount),
+				desc(schema.expense.date),
+				desc(schema.expense.createdAt)
+			];
+		case 'lowest':
+			return [
+				asc(schema.expense.amount),
+				desc(schema.expense.date),
+				desc(schema.expense.createdAt)
+			];
+		case 'newest':
+		default:
+			return [desc(schema.expense.date), desc(schema.expense.createdAt)];
+	}
+}
+
 /**
- * Fetches expenses in the monthly period, optionally filtered by category.
+ * Fetches expenses in the monthly period, supporting multi-category filtering,
+ * case-insensitive name search, and sorting.
  */
 export async function getExpenses(
 	d1: D1Database,
 	params: GetExpensesParams
 ): Promise<ExpenseItem[]> {
 	const db = getDb(d1);
-
-	const conditions = [
-		eq(schema.expense.userId, params.userId),
-		eq(schema.expense.periodId, params.periodId)
-	];
-
-	if (params.categoryId && params.categoryId.trim().length > 0) {
-		conditions.push(eq(schema.expense.categoryId, params.categoryId.trim()));
-	}
+	const conditions = buildExpenseConditions(params);
+	const orderByClauses = getExpenseOrderBy(params.sort);
 
 	let query = db
 		.select({
@@ -157,7 +217,7 @@ export async function getExpenses(
 		.from(schema.expense)
 		.innerJoin(schema.category, eq(schema.expense.categoryId, schema.category.id))
 		.where(and(...conditions))
-		.orderBy(desc(schema.expense.date), desc(schema.expense.createdAt));
+		.orderBy(...orderByClauses);
 
 	if (params.limit !== undefined && params.limit > 0) {
 		query = query.limit(params.limit) as typeof query;
@@ -178,20 +238,9 @@ export async function getExpenses(
 /**
  * Returns total count of expenses matching criteria.
  */
-export async function countExpenses(
-	d1: D1Database,
-	params: { userId: string; periodId: string; categoryId?: string }
-): Promise<number> {
+export async function countExpenses(d1: D1Database, params: ExpenseFilterParams): Promise<number> {
 	const db = getDb(d1);
-
-	const conditions = [
-		eq(schema.expense.userId, params.userId),
-		eq(schema.expense.periodId, params.periodId)
-	];
-
-	if (params.categoryId && params.categoryId.trim().length > 0) {
-		conditions.push(eq(schema.expense.categoryId, params.categoryId.trim()));
-	}
+	const conditions = buildExpenseConditions(params);
 
 	const rows = await db
 		.select({

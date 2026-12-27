@@ -7,11 +7,18 @@ const mockGetCompletedPeriods = vi.fn();
 const mockGetCompletedPeriodDetail = vi.fn();
 const mockSavePeriodAiSummary = vi.fn();
 const mockGenerateAiSummary = vi.fn();
+const mockGetExpenses = vi.fn();
+const mockCountExpenses = vi.fn();
 
 vi.mock('#lib/server/db/history.js', () => ({
 	getCompletedPeriods: (...args: unknown[]) => mockGetCompletedPeriods(...args),
 	getCompletedPeriodDetail: (...args: unknown[]) => mockGetCompletedPeriodDetail(...args),
 	savePeriodAiSummary: (...args: unknown[]) => mockSavePeriodAiSummary(...args)
+}));
+
+vi.mock('#lib/server/db/expense.js', () => ({
+	getExpenses: (...args: unknown[]) => mockGetExpenses(...args),
+	countExpenses: (...args: unknown[]) => mockCountExpenses(...args)
 }));
 
 vi.mock('#lib/server/ai/summary.js', () => ({
@@ -155,11 +162,14 @@ describe('History Routes & API Handlers (Seam 3)', () => {
 			};
 
 			mockGetCompletedPeriodDetail.mockResolvedValue(sampleDetail);
+			mockCountExpenses.mockResolvedValue(0);
+			mockGetExpenses.mockResolvedValue([]);
 
 			const mockEvent = {
 				locals: { user: mockUser },
 				platform: { env: { DB: mockD1 } },
-				params: { periodId: 'p-1' }
+				params: { periodId: 'p-1' },
+				url: new URL('http://localhost/history/p-1')
 			} as unknown as Parameters<typeof loadHistoryDetail>[0];
 
 			const result = (await loadHistoryDetail(mockEvent)) as typeof sampleDetail;
@@ -173,6 +183,60 @@ describe('History Routes & API Handlers (Seam 3)', () => {
 				amount: 10000000
 			});
 			expect(result.summary.totalSpent).toBe(5000000);
+		});
+
+		it('passes search, multi-category, sort, and pagination params to expense queries on history detail', async () => {
+			mockGetCompletedPeriodDetail.mockResolvedValue({
+				period: { id: 'p-1', status: 'completed', aiSummary: 'Cached' },
+				summary: {
+					totalIncome: 10000000,
+					totalSpent: 5000000,
+					remaining: 5000000,
+					spentPercentage: 50
+				},
+				categories: [],
+				incomeSources: [],
+				aiAggregateData: {}
+			});
+			mockCountExpenses.mockResolvedValueOnce(18).mockResolvedValueOnce(40);
+			mockGetExpenses.mockResolvedValue([]);
+
+			const mockEvent = {
+				locals: { user: mockUser },
+				platform: { env: { DB: mockD1 } },
+				params: { periodId: 'p-1' },
+				url: new URL('http://localhost/history/p-1?q=kopi&category=c-1,c-2&sort=lowest&page=2')
+			} as unknown as Parameters<typeof loadHistoryDetail>[0];
+
+			const result = (await loadHistoryDetail(mockEvent)) as {
+				searchQuery: string;
+				selectedCategories: string[];
+				sort: string;
+				page: number;
+				totalPages: number;
+				totalCount: number;
+				allExpensesCount: number;
+			};
+
+			expect(result.searchQuery).toBe('kopi');
+			expect(result.selectedCategories).toEqual(['c-1', 'c-2']);
+			expect(result.sort).toBe('lowest');
+			expect(result.page).toBe(2);
+			expect(result.totalPages).toBe(2);
+			expect(result.totalCount).toBe(18);
+			expect(result.allExpensesCount).toBe(40);
+			expect(mockGetExpenses).toHaveBeenCalledWith(
+				mockD1,
+				expect.objectContaining({
+					userId: mockUser.id,
+					periodId: 'p-1',
+					categoryIds: ['c-1', 'c-2'],
+					search: 'kopi',
+					sort: 'lowest',
+					limit: 15,
+					offset: 15
+				})
+			);
 		});
 	});
 
@@ -427,6 +491,76 @@ describe('History Routes & API Handlers (Seam 3)', () => {
 
 			expect(html).toContain('href="/history/p-1/categories/c-1"');
 			expect(html).toContain('Kebutuhan');
+		});
+
+		it('renders view-only period expenses section with ExpenseFilterBar', () => {
+			const { html } = render(HistoryDetailPage, {
+				props: {
+					data: {
+						user: mockUser,
+						period: {
+							id: 'p-1',
+							startDate: '2026-01-25',
+							endDate: '2026-02-24',
+							payDay: 25,
+							totalIncome: 10000000,
+							status: 'completed',
+							aiSummary: null
+						},
+						summary: {
+							totalIncome: 10000000,
+							totalSpent: 4000000,
+							remaining: 6000000,
+							spentPercentage: 40
+						},
+						categories: [
+							{
+								id: 'c-1',
+								name: 'Kebutuhan',
+								percentage: 50,
+								allocation: 5000000,
+								spent: 4000000,
+								balance: 1000000,
+								spentPercentage: 80,
+								isSavings: false,
+								status: 'active'
+							}
+						],
+						incomeSources: [],
+						expenses: [
+							{
+								id: 'exp-h1',
+								name: 'Bayar Listrik',
+								amount: 350000,
+								categoryId: 'c-1',
+								categoryName: 'Kebutuhan',
+								isSavings: false,
+								date: '2026-02-02',
+								time: '10:00',
+								notes: null
+							}
+						],
+						totalCount: 1,
+						allExpensesCount: 1,
+						page: 1,
+						limit: 15,
+						totalPages: 1,
+						hasMore: false,
+						selectedCategories: [],
+						searchQuery: '',
+						sort: 'newest'
+					},
+					params: { periodId: 'p-1' },
+					form: null
+				} as unknown as PageProps
+			});
+
+			expect(html).toContain('Daftar Pengeluaran Periode');
+			expect(html).toContain('data-testid="expense-filter-bar"');
+			expect(html).toContain('Bayar Listrik');
+			expect(html).toContain('350.000');
+			expect(html).not.toContain('/edit');
+			expect(html).not.toContain('aria-label="Hapus');
 		});
 	});
 });

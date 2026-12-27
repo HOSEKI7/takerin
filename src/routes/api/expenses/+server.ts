@@ -1,6 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getExpenses, countExpenses } from '#lib/server/db/expense.js';
 import { calculatePagination } from '#lib/pagination.js';
+import { parseCategoryIds, parseExpenseSearch, parseExpenseSort } from '#lib/validation/expense.js';
 
 export const GET: RequestHandler = async ({ locals, platform, url }) => {
 	if (!locals?.user) {
@@ -16,9 +17,18 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 		return json({ error: 'Periode aktif tidak ditemukan' }, { status: 400 });
 	}
 
-	const categoryParam = url.searchParams.get('categoryId') || url.searchParams.get('category');
-	const categoryId =
-		categoryParam && categoryParam.trim().length > 0 ? categoryParam.trim() : undefined;
+	const categoryIds = parseCategoryIds(url.searchParams, ['categoryId', 'category']);
+	const categoryId = categoryIds.length === 1 ? categoryIds[0] : undefined;
+	const search = parseExpenseSearch(url.searchParams.get('q') ?? url.searchParams.get('search'));
+	const sort = parseExpenseSort(url.searchParams.get('sort'));
+
+	const filterArgs = {
+		userId: locals.user.id,
+		periodId,
+		...(categoryId ? { categoryId } : {}),
+		...(categoryIds.length > 1 ? { categoryIds } : {}),
+		...(search ? { search } : {})
+	};
 
 	const rawLimit = Number(url.searchParams.get('limit'));
 	const defaultLimit = url.searchParams.has('page') ? 15 : 20;
@@ -26,11 +36,7 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 		Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.max(1, rawLimit), 100) : defaultLimit;
 
 	if (url.searchParams.has('page')) {
-		const totalCount = await countExpenses(platform.env.DB, {
-			userId: locals.user.id,
-			periodId,
-			categoryId
-		});
+		const totalCount = await countExpenses(platform.env.DB, filterArgs);
 
 		const pagination = calculatePagination({
 			pageParam: url.searchParams.get('page'),
@@ -39,9 +45,8 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 		});
 
 		const expenses = await getExpenses(platform.env.DB, {
-			userId: locals.user.id,
-			periodId,
-			categoryId,
+			...filterArgs,
+			sort,
 			limit: pagination.limit,
 			offset: pagination.offset
 		});
@@ -63,17 +68,12 @@ export const GET: RequestHandler = async ({ locals, platform, url }) => {
 
 	const [expenses, totalCount] = await Promise.all([
 		getExpenses(platform.env.DB, {
-			userId: locals.user.id,
-			periodId,
-			categoryId,
+			...filterArgs,
+			sort,
 			limit,
 			offset
 		}),
-		countExpenses(platform.env.DB, {
-			userId: locals.user.id,
-			periodId,
-			categoryId
-		})
+		countExpenses(platform.env.DB, filterArgs)
 	]);
 
 	const totalPages = Math.max(1, Math.ceil(totalCount / limit));
