@@ -1,4 +1,4 @@
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 import { getDb } from './index.js';
 import * as schema from './schema.js';
 import { getIncomeSources } from './onboarding.js';
@@ -381,27 +381,28 @@ export async function getPeriodDetailForExport(
 	const period = periods[0] ?? null;
 	if (!period) return null;
 
-	// 2. Fetch categories
-	const categories = await db
-		.select()
-		.from(schema.category)
-		.where(and(eq(schema.category.userId, userId), eq(schema.category.periodId, periodId)));
-
-	// 3. Fetch expenses
-	const expenses = await db
-		.select({
-			categoryId: schema.expense.categoryId,
-			amount: schema.expense.amount
-		})
-		.from(schema.expense)
-		.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)));
+	// 2. Fetch categories, aggregated expenses via covering index, and income sources in parallel
+	const [categories, categoryExpenses, rawSources] = await Promise.all([
+		db
+			.select()
+			.from(schema.category)
+			.where(and(eq(schema.category.userId, userId), eq(schema.category.periodId, periodId))),
+		db
+			.select({
+				categoryId: schema.expense.categoryId,
+				totalSpent: sql<number>`cast(coalesce(sum(${schema.expense.amount}), 0) as int)`
+			})
+			.from(schema.expense)
+			.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
+			.groupBy(schema.expense.categoryId),
+		getIncomeSources(d1, userId, periodId)
+	]);
 
 	const spentByCat = new Map<string, number>();
 	let totalSpent = 0;
-	for (const exp of expenses) {
-		const current = spentByCat.get(exp.categoryId) ?? 0;
-		spentByCat.set(exp.categoryId, current + exp.amount);
-		totalSpent += exp.amount;
+	for (const row of categoryExpenses) {
+		spentByCat.set(row.categoryId, row.totalSpent);
+		totalSpent += row.totalSpent;
 	}
 
 	const categoryDetails = categories.map((cat) => {
@@ -427,7 +428,6 @@ export async function getPeriodDetailForExport(
 	const spentPercentage =
 		period.totalIncome > 0 ? Math.round((totalSpent / period.totalIncome) * 100) : 0;
 
-	const rawSources = await getIncomeSources(d1, userId, periodId);
 	const incomeSources = rawSources.map((s) => ({
 		id: s.id,
 		name: s.name,

@@ -52,6 +52,8 @@
 	const categoryTitleId = $derived(`${uid}-category-title`);
 	const sortTitleId = $derived(`${uid}-sort-title`);
 
+	const SEARCH_DEBOUNCE_MS = 400;
+
 	let searchDraft = $state<string | null>(null);
 	let localSearch = $derived(searchDraft !== null ? searchDraft : searchQuery);
 	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -156,7 +158,7 @@
 			if (value.trim() !== searchQuery.trim()) {
 				commitChange({ search: value });
 			}
-		}, 300);
+		}, SEARCH_DEBOUNCE_MS);
 	}
 
 	function handleSearchKeydown(event: KeyboardEvent) {
@@ -291,17 +293,20 @@
 
 {#snippet categoryChecklistContent(isSheet: boolean)}
 	<div
-		class="flex items-center justify-between border-b border-fog px-4 py-3 dark:border-dark-border"
+		class="flex items-center justify-between gap-4 border-b border-fog px-4 py-3 dark:border-dark-border"
 	>
-		<h2 id={categoryTitleId} class="text-sm font-bold text-obsidian dark:text-paper">
+		<h2
+			id={categoryTitleId}
+			class="shrink-0 text-sm font-bold whitespace-nowrap text-obsidian dark:text-paper"
+		>
 			{t('expenses.categoryFilterTitle')}
 		</h2>
-		<div class="flex items-center gap-2">
+		<div class="flex shrink-0 items-center gap-2">
 			{#if categories.length > 0}
 				<button
 					type="button"
 					onclick={toggleSelectAllDraft}
-					class="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-semibold text-forest-ink transition hover:bg-linen-mist focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none dark:text-lime-voltage dark:hover:bg-dark-border dark:focus-visible:ring-lime-voltage"
+					class="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-forest-ink transition hover:bg-linen-mist focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none dark:text-lime-voltage dark:hover:bg-dark-border dark:focus-visible:ring-lime-voltage"
 				>
 					{allDraftSelected ? t('expenses.clearCategories') : t('expenses.selectAllCategories')}
 				</button>
@@ -319,22 +324,26 @@
 		</div>
 	</div>
 
-	<fieldset class="overflow-y-auto overscroll-contain p-2 {isSheet ? 'max-h-[52vh]' : 'max-h-72'}">
+	<fieldset
+		class="w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain p-2 {isSheet
+			? 'max-h-[52vh]'
+			: 'max-h-72'}"
+	>
 		<legend class="sr-only">{t('expenses.categoryFilterTitle')}</legend>
 		{#if categories.length === 0}
 			<p class="px-3 py-6 text-center text-xs text-slate dark:text-pebble">
 				{t('expenses.noCategories')}
 			</p>
 		{:else}
-			<div class="space-y-0.5">
+			<div class="w-full min-w-0 space-y-0.5">
 				{#each categories as cat (cat.id)}
 					{@const checked = draftCategories.includes(cat.id)}
 					{@const inputId = `${uid}-cat-${cat.id}`}
 					<label
 						for={inputId}
-						class="flex cursor-pointer items-center gap-3 rounded-[10px] px-3 transition-colors select-none {isSheet
+						class="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-[10px] px-3 transition-colors select-none {isSheet
 							? 'min-h-[44px] py-2'
-							: 'min-h-[38px] py-1.5'} {checked
+							: 'min-h-[38px] py-2'} {checked
 							? 'bg-linen-mist/70 text-forest-ink dark:bg-spruce/35 dark:text-lime-voltage'
 							: 'text-charcoal hover:bg-fog/70 dark:text-linen-mist dark:hover:bg-dark-surface/70'}"
 					>
@@ -345,22 +354,26 @@
 							onchange={() => toggleDraftCategory(cat.id)}
 							class="h-4 w-4 shrink-0 cursor-pointer rounded border-pebble accent-forest-ink focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none dark:border-dark-border dark:accent-lime-voltage dark:focus-visible:ring-lime-voltage"
 						/>
-						<span class="min-w-0 flex-1 truncate text-sm font-medium">
+						<span class="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
 							{cat.name}
 						</span>
-						{#if cat.isSavings}
-							<span
-								class="inline-flex shrink-0 items-center gap-1 rounded-full bg-spruce/10 px-2 py-0.5 text-[11px] font-semibold text-spruce dark:bg-spruce/40 dark:text-lime-voltage"
-							>
-								<HugeiconsIcon icon={PiggyBankIcon} size={11} />
-								{t('categories.savingsBadge')}
-							</span>
-						{/if}
-						{#if cat.status === 'frozen'}
-							<span
-								class="shrink-0 rounded-full bg-fog px-2 py-0.5 text-[11px] font-semibold text-slate dark:bg-dark-surface dark:text-pebble"
-							>
-								{t('common.frozen')}
+						{#if cat.isSavings || cat.status === 'frozen'}
+							<span class="flex shrink-0 items-center gap-1.5 pl-1">
+								{#if cat.isSavings}
+									<span
+										class="inline-flex shrink-0 items-center gap-1 rounded-full bg-spruce/10 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-spruce dark:bg-spruce/40 dark:text-lime-voltage"
+									>
+										<HugeiconsIcon icon={PiggyBankIcon} size={11} />
+										{t('categories.savingsBadge')}
+									</span>
+								{/if}
+								{#if cat.status === 'frozen'}
+									<span
+										class="shrink-0 rounded-full bg-fog px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-slate dark:bg-dark-surface dark:text-pebble"
+									>
+										{t('common.frozen')}
+									</span>
+								{/if}
 							</span>
 						{/if}
 					</label>
@@ -370,13 +383,13 @@
 	</fieldset>
 
 	<div
-		class="flex items-center justify-between gap-3 border-t border-fog px-4 py-3 dark:border-dark-border"
+		class="flex items-center justify-between gap-4 border-t border-fog px-4 py-3 dark:border-dark-border"
 	>
 		<button
 			type="button"
 			onclick={clearDraft}
 			disabled={draftCategories.length === 0}
-			class="cursor-pointer text-xs font-semibold text-slate underline underline-offset-4 transition hover:text-obsidian focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40 dark:text-pebble dark:hover:text-paper dark:focus-visible:ring-lime-voltage"
+			class="shrink-0 cursor-pointer text-xs font-semibold whitespace-nowrap text-slate underline underline-offset-4 transition hover:text-obsidian focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40 dark:text-pebble dark:hover:text-paper dark:focus-visible:ring-lime-voltage"
 		>
 			{t('expenses.clearCategories')}
 		</button>
@@ -385,7 +398,7 @@
 			variant="dark"
 			size="sm"
 			onclick={applyDraftCategories}
-			class="px-5 py-2 text-xs font-bold"
+			class="shrink-0 px-5 py-2 text-xs font-bold whitespace-nowrap"
 		>
 			{draftCategories.length > 0
 				? t('expenses.applyFilterCount', { count: draftCategories.length })
@@ -533,7 +546,7 @@
 							aria-labelledby={categoryTitleId}
 							transition:fly={{ y: -6, duration: 150 }}
 							data-testid="expense-category-popover"
-							class="absolute top-full right-0 z-40 mt-2 w-72 overflow-hidden rounded-[10px] border border-fog bg-paper shadow-xl dark:border-dark-border dark:bg-dark-card"
+							class="absolute top-full right-0 z-40 mt-2 w-max max-w-[min(30rem,calc(100vw-9.5rem))] min-w-72 overflow-hidden rounded-[10px] border border-fog bg-paper shadow-xl lg:max-w-[min(34rem,calc(100vw-22rem))] dark:border-dark-border dark:bg-dark-card"
 						>
 							{@render categoryChecklistContent(false)}
 						</div>

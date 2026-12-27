@@ -20,57 +20,73 @@ export const user = sqliteTable('user', {
 	onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }).notNull().default(false)
 });
 
-export const session = sqliteTable('session', {
-	id: text('id').primaryKey(),
-	expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
-	token: text('token').notNull().unique(),
-	createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-	updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
-	ipAddress: text('ip_address'),
-	userAgent: text('user_agent'),
-	userId: text('user_id')
-		.notNull()
-		.references(() => user.id, { onDelete: 'cascade' })
-});
+export const session = sqliteTable(
+	'session',
+	{
+		id: text('id').primaryKey(),
+		expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+		token: text('token').notNull().unique(),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+		ipAddress: text('ip_address'),
+		userAgent: text('user_agent'),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' })
+	},
+	(table) => [index('session_user_id_idx').on(table.userId)]
+);
 
-export const account = sqliteTable('account', {
-	id: text('id').primaryKey(),
-	accountId: text('account_id').notNull(),
-	providerId: text('provider_id').notNull(),
-	userId: text('user_id')
-		.notNull()
-		.references(() => user.id, { onDelete: 'cascade' }),
-	accessToken: text('access_token'),
-	refreshToken: text('refresh_token'),
-	idToken: text('id_token'),
-	accessTokenExpiresAt: integer('access_token_expires_at', { mode: 'timestamp' }),
-	refreshTokenExpiresAt: integer('refresh_token_expires_at', { mode: 'timestamp' }),
-	scope: text('scope'),
-	password: text('password'),
-	createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-	updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
-});
+export const account = sqliteTable(
+	'account',
+	{
+		id: text('id').primaryKey(),
+		accountId: text('account_id').notNull(),
+		providerId: text('provider_id').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		accessToken: text('access_token'),
+		refreshToken: text('refresh_token'),
+		idToken: text('id_token'),
+		accessTokenExpiresAt: integer('access_token_expires_at', { mode: 'timestamp' }),
+		refreshTokenExpiresAt: integer('refresh_token_expires_at', { mode: 'timestamp' }),
+		scope: text('scope'),
+		password: text('password'),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [index('account_user_id_idx').on(table.userId)]
+);
 
-export const verification = sqliteTable('verification', {
-	id: text('id').primaryKey(),
-	identifier: text('identifier').notNull(),
-	value: text('value').notNull(),
-	expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
-	createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-	updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
-});
+export const verification = sqliteTable(
+	'verification',
+	{
+		id: text('id').primaryKey(),
+		identifier: text('identifier').notNull(),
+		value: text('value').notNull(),
+		expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+	},
+	(table) => [index('verification_identifier_idx').on(table.identifier)]
+);
 
-export const twoFactor = sqliteTable('two_factor', {
-	id: text('id').primaryKey(),
-	secret: text('secret').notNull(),
-	backupCodes: text('backup_codes').notNull(),
-	userId: text('user_id')
-		.notNull()
-		.references(() => user.id, { onDelete: 'cascade' }),
-	verified: integer('verified', { mode: 'boolean' }).notNull().default(true),
-	failedVerificationCount: integer('failed_verification_count').notNull().default(0),
-	lockedUntil: integer('locked_until', { mode: 'timestamp' })
-});
+export const twoFactor = sqliteTable(
+	'two_factor',
+	{
+		id: text('id').primaryKey(),
+		secret: text('secret').notNull(),
+		backupCodes: text('backup_codes').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		verified: integer('verified', { mode: 'boolean' }).notNull().default(true),
+		failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+		lockedUntil: integer('locked_until', { mode: 'timestamp' })
+	},
+	(table) => [index('two_factor_user_id_idx').on(table.userId)]
+);
 
 export const userSettings = sqliteTable('user_settings', {
 	id: text('id').primaryKey(),
@@ -127,7 +143,14 @@ export const monthlyPeriod = sqliteTable(
 		incomeConfirmedAt: integer('income_confirmed_at', { mode: 'timestamp' }),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
 	},
-	(table) => [index('monthly_period_user_id_status_idx').on(table.userId, table.status)]
+	(table) => [
+		index('monthly_period_user_status_start_idx').on(
+			table.userId,
+			table.status,
+			table.startDate,
+			table.createdAt
+		)
+	]
 );
 
 export type MonthlyPeriod = typeof monthlyPeriod.$inferSelect;
@@ -174,7 +197,25 @@ export const expense = sqliteTable(
 		updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 	},
 	(table) => [
-		index('expense_user_id_period_id_idx').on(table.userId, table.periodId),
+		index('expense_user_period_date_idx').on(
+			table.userId,
+			table.periodId,
+			table.date,
+			table.createdAt
+		),
+		index('expense_user_period_amount_idx').on(
+			table.userId,
+			table.periodId,
+			table.amount,
+			table.date,
+			table.createdAt
+		),
+		index('expense_user_period_category_amount_idx').on(
+			table.userId,
+			table.periodId,
+			table.categoryId,
+			table.amount
+		),
 		index('expense_category_id_idx').on(table.categoryId),
 		index('expense_date_idx').on(table.date)
 	]

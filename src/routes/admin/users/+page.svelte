@@ -15,7 +15,27 @@
 
 	let { data }: PageProps = $props();
 
+	const SEARCH_DEBOUNCE_MS = 300;
+	let searchInput = $state('');
 	let searchQuery = $state('');
+	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function handleSearchInput() {
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
+			searchDebounceTimer = null;
+			searchQuery = searchInput;
+		}, SEARCH_DEBOUNCE_MS);
+	}
+
+	$effect(() => {
+		return () => {
+			if (searchDebounceTimer) {
+				clearTimeout(searchDebounceTimer);
+				searchDebounceTimer = null;
+			}
+		};
+	});
 
 	const users = $derived(data.users ?? []);
 
@@ -66,9 +86,10 @@
 			<Input
 				id="user-search"
 				label={t('admin.users.searchLabel')}
-				type="text"
+				type="search"
 				placeholder={t('admin.users.searchPlaceholder')}
-				bind:value={searchQuery}
+				bind:value={searchInput}
+				oninput={handleSearchInput}
 			/>
 		</div>
 	</Card>

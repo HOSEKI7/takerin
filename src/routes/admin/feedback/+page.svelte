@@ -34,11 +34,31 @@
 	);
 
 	// Filtering & Search state
+	const SEARCH_DEBOUNCE_MS = 300;
+	let searchInput = $state('');
 	let searchQuery = $state('');
+	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let selectedType = $state<string>('all');
 	let selectedCategory = $state<string>('all');
 	let selectedRating = $state<string>('all');
 	let selectedStatus = $state<string>('all');
+
+	function handleSearchInput() {
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
+			searchDebounceTimer = null;
+			searchQuery = searchInput;
+		}, SEARCH_DEBOUNCE_MS);
+	}
+
+	$effect(() => {
+		return () => {
+			if (searchDebounceTimer) {
+				clearTimeout(searchDebounceTimer);
+				searchDebounceTimer = null;
+			}
+		};
+	});
 
 	// Modal states
 	let selectedDetailFeedback = $state<AdminFeedbackRecord | null>(null);
@@ -70,7 +90,8 @@
 	});
 
 	const hasActiveFilters = $derived(
-		searchQuery.trim().length > 0 ||
+		searchInput.trim().length > 0 ||
+			searchQuery.trim().length > 0 ||
 			selectedType !== 'all' ||
 			selectedCategory !== 'all' ||
 			selectedRating !== 'all' ||
@@ -78,6 +99,11 @@
 	);
 
 	function resetFilters() {
+		if (searchDebounceTimer) {
+			clearTimeout(searchDebounceTimer);
+			searchDebounceTimer = null;
+		}
+		searchInput = '';
 		searchQuery = '';
 		selectedType = 'all';
 		selectedCategory = 'all';
@@ -312,9 +338,10 @@
 				<Input
 					id="feedback-search"
 					label={t('admin.feedback.searchLabel')}
-					type="text"
+					type="search"
 					placeholder={t('admin.feedback.searchPlaceholder')}
-					bind:value={searchQuery}
+					bind:value={searchInput}
+					oninput={handleSearchInput}
 				/>
 			</div>
 

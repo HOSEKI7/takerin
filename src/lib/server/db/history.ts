@@ -135,7 +135,8 @@ export async function getCompletedPeriods(
 export async function getCompletedPeriodDetail(
 	d1: D1Database,
 	userId: string,
-	periodId: string
+	periodId: string,
+	options?: { skipAiAggregate?: boolean }
 ): Promise<CompletedPeriodDetail | null> {
 	const db = getDb(d1);
 
@@ -157,21 +158,54 @@ export async function getCompletedPeriodDetail(
 		return null;
 	}
 
-	// 2. Fetch categories (active and frozen)
-	const categories = await db
-		.select()
-		.from(schema.category)
-		.where(and(eq(schema.category.userId, userId), eq(schema.category.periodId, periodId)));
-
-	// 3. Fetch expenses amount grouped by category via native SQL GROUP BY
-	const categoryExpenses = await db
-		.select({
-			categoryId: schema.expense.categoryId,
-			totalSpent: sql<number>`cast(coalesce(sum(${schema.expense.amount}), 0) as int)`
-		})
-		.from(schema.expense)
-		.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
-		.groupBy(schema.expense.categoryId);
+	// 2. Fetch categories, aggregated expenses, income sources, and optional AI context in parallel
+	const skipAiAggregate = Boolean(options?.skipAiAggregate);
+	const [categories, categoryExpenses, rawSources, recurringRows, topNominalRows] =
+		await Promise.all([
+			db
+				.select()
+				.from(schema.category)
+				.where(and(eq(schema.category.userId, userId), eq(schema.category.periodId, periodId))),
+			db
+				.select({
+					categoryId: schema.expense.categoryId,
+					totalSpent: sql<number>`cast(coalesce(sum(${schema.expense.amount}), 0) as int)`
+				})
+				.from(schema.expense)
+				.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
+				.groupBy(schema.expense.categoryId),
+			getIncomeSources(d1, userId, periodId),
+			skipAiAggregate
+				? Promise.resolve([])
+				: db
+						.select({
+							name: schema.expense.name,
+							categoryId: schema.expense.categoryId,
+							totalAmount: sql<number>`cast(coalesce(sum(${schema.expense.amount}), 0) as int)`,
+							count: sql<number>`cast(count(${schema.expense.id}) as int)`
+						})
+						.from(schema.expense)
+						.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
+						.groupBy(schema.expense.name, schema.expense.categoryId)
+						.having(sql`count(${schema.expense.id}) >= 2`)
+						.orderBy(
+							desc(sql`count(${schema.expense.id})`),
+							desc(sql`sum(${schema.expense.amount})`)
+						)
+						.limit(5),
+			skipAiAggregate
+				? Promise.resolve([])
+				: db
+						.select({
+							name: schema.expense.name,
+							amount: schema.expense.amount,
+							categoryId: schema.expense.categoryId
+						})
+						.from(schema.expense)
+						.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
+						.orderBy(desc(schema.expense.amount))
+						.limit(10)
+		]);
 
 	// Group spent by category
 	const spentByCat = new Map<string, number>();
@@ -210,59 +244,33 @@ export async function getCompletedPeriodDetail(
 		spentPercentage
 	};
 
-	// 4. Fetch curated top and recurring expenses for AI context
-	const catNameMap = new Map(categories.map((c) => [c.id, c.name]));
-
-	// A. Top recurring expenses (frequency >= 2)
-	const recurringRows = await db
-		.select({
-			name: schema.expense.name,
-			categoryId: schema.expense.categoryId,
-			totalAmount: sql<number>`cast(coalesce(sum(${schema.expense.amount}), 0) as int)`,
-			count: sql<number>`cast(count(${schema.expense.id}) as int)`
-		})
-		.from(schema.expense)
-		.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
-		.groupBy(schema.expense.name, schema.expense.categoryId)
-		.having(sql`count(${schema.expense.id}) >= 2`)
-		.orderBy(desc(sql`count(${schema.expense.id})`), desc(sql`sum(${schema.expense.amount})`))
-		.limit(5);
-
-	// B. Top 10 nominal expenses
-	const topNominalRows = await db
-		.select({
-			name: schema.expense.name,
-			amount: schema.expense.amount,
-			categoryId: schema.expense.categoryId
-		})
-		.from(schema.expense)
-		.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
-		.orderBy(desc(schema.expense.amount))
-		.limit(10);
-
+	// 3. Build curated top and recurring expenses for AI context
 	const topExpenses: AiExpenseItem[] = [];
-	const seenNames = new Set<string>();
+	if (!skipAiAggregate) {
+		const catNameMap = new Map(categories.map((c) => [c.id, c.name]));
+		const seenNames = new Set<string>();
 
-	for (const row of recurringRows) {
-		topExpenses.push({
-			name: row.name,
-			amount: row.totalAmount,
-			categoryName: catNameMap.get(row.categoryId) ?? 'Lainnya',
-			count: row.count
-		});
-		seenNames.add(row.name.toLowerCase().trim());
-	}
-
-	for (const row of topNominalRows) {
-		if (topExpenses.length >= 15) break;
-		const norm = row.name.toLowerCase().trim();
-		if (!seenNames.has(norm)) {
+		for (const row of recurringRows) {
 			topExpenses.push({
 				name: row.name,
-				amount: row.amount,
-				categoryName: catNameMap.get(row.categoryId) ?? 'Lainnya'
+				amount: row.totalAmount,
+				categoryName: catNameMap.get(row.categoryId) ?? 'Lainnya',
+				count: row.count
 			});
-			seenNames.add(norm);
+			seenNames.add(row.name.toLowerCase().trim());
+		}
+
+		for (const row of topNominalRows) {
+			if (topExpenses.length >= 15) break;
+			const norm = row.name.toLowerCase().trim();
+			if (!seenNames.has(norm)) {
+				topExpenses.push({
+					name: row.name,
+					amount: row.amount,
+					categoryName: catNameMap.get(row.categoryId) ?? 'Lainnya'
+				});
+				seenNames.add(norm);
+			}
 		}
 	}
 
@@ -283,8 +291,6 @@ export async function getCompletedPeriodDetail(
 		topExpenses
 	};
 
-	// 5. Fetch income sources for this period (scoped to periodId with fallback to legacy)
-	const rawSources = await getIncomeSources(d1, userId, periodId);
 	const detailedIncomeSources: CompletedIncomeSourceDetail[] = rawSources.map((s) => ({
 		id: s.id,
 		name: s.name,

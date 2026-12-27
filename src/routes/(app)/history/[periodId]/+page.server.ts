@@ -16,7 +16,9 @@ export const load: PageServerLoad = async ({ locals, platform, params, url }) =>
 		throw error(500, 'Database tidak tersedia.');
 	}
 
-	const detail = await getCompletedPeriodDetail(platform.env.DB, locals.user.id, params.periodId);
+	const detail = await getCompletedPeriodDetail(platform.env.DB, locals.user.id, params.periodId, {
+		skipAiAggregate: true
+	});
 
 	if (!detail) {
 		throw error(404, 'Periode Bulan tidak ditemukan.');

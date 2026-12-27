@@ -101,7 +101,11 @@ export async function ensureActivePeriod(
 		.select()
 		.from(schema.category)
 		.where(
-			and(eq(schema.category.periodId, activePeriod.id), eq(schema.category.status, 'active'))
+			and(
+				eq(schema.category.userId, userId),
+				eq(schema.category.periodId, activePeriod.id),
+				eq(schema.category.status, 'active')
+			)
 		);
 
 	// Fetch income sources from old active period to clone to new period

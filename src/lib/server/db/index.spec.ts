@@ -147,14 +147,17 @@ describe('D1 Database & Drizzle ORM (Miniflare)', () => {
 		).toBe(100);
 	});
 
-	it('creates composite and column indexes on expense, category, and monthly_period (Issue #37)', async () => {
+	it('creates composite and column indexes on expense, category, monthly_period, and auth tables', async () => {
 		const rawExpenseIndexes = await db.run(sql`PRAGMA index_list('expense');`);
 		const expenseIndexNames = (rawExpenseIndexes.results as Array<{ name: string }>).map(
 			(r) => r.name
 		);
-		expect(expenseIndexNames).toContain('expense_user_id_period_id_idx');
+		expect(expenseIndexNames).toContain('expense_user_period_date_idx');
+		expect(expenseIndexNames).toContain('expense_user_period_amount_idx');
+		expect(expenseIndexNames).toContain('expense_user_period_category_amount_idx');
 		expect(expenseIndexNames).toContain('expense_category_id_idx');
 		expect(expenseIndexNames).toContain('expense_date_idx');
+		expect(expenseIndexNames).not.toContain('expense_user_id_period_id_idx');
 
 		const rawCategoryIndexes = await db.run(sql`PRAGMA index_list('category');`);
 		const categoryIndexNames = (rawCategoryIndexes.results as Array<{ name: string }>).map(
@@ -166,28 +169,72 @@ describe('D1 Database & Drizzle ORM (Miniflare)', () => {
 		const periodIndexNames = (rawPeriodIndexes.results as Array<{ name: string }>).map(
 			(r) => r.name
 		);
-		expect(periodIndexNames).toContain('monthly_period_user_id_status_idx');
+		expect(periodIndexNames).toContain('monthly_period_user_status_start_idx');
+		expect(periodIndexNames).not.toContain('monthly_period_user_id_status_idx');
+
+		for (const [table, expectedIdx] of [
+			['session', 'session_user_id_idx'],
+			['account', 'account_user_id_idx'],
+			['two_factor', 'two_factor_user_id_idx'],
+			['verification', 'verification_identifier_idx']
+		] as const) {
+			const raw = await db.run(sql.raw(`PRAGMA index_list('${table}');`));
+			const names = (raw.results as Array<{ name: string }>).map((r) => r.name);
+			expect(names).toContain(expectedIdx);
+		}
 	});
 
-	it('eliminates table scans using composite indexes for active period and expense lookups (Issue #37)', async () => {
-		// Active period lookup by user_id and status
+	it('eliminates table scans and temp B-trees using composite covering indexes', async () => {
+		// Active & completed period lookups ordered by start_date/created_at
 		const periodPlan = await db.run(
-			sql`EXPLAIN QUERY PLAN SELECT * FROM monthly_period WHERE user_id = 'test-u1' AND status = 'active'`
+			sql`EXPLAIN QUERY PLAN SELECT * FROM monthly_period WHERE user_id = 'test-u1' AND status = 'completed' ORDER BY start_date DESC, created_at DESC`
 		);
 		const periodDetails = (periodPlan.results as Array<{ detail: string }>)
 			.map((r) => r.detail)
 			.join(' ');
-		expect(periodDetails).toContain('USING INDEX monthly_period_user_id_status_idx');
-		expect(periodDetails).not.toContain('SCAN TABLE monthly_period');
+		expect(periodDetails).toContain('USING INDEX monthly_period_user_status_start_idx');
+		expect(periodDetails).not.toContain('TEMP B-TREE');
 
-		// Expense lookup by user_id and period_id
-		const expensePlan = await db.run(
-			sql`EXPLAIN QUERY PLAN SELECT * FROM expense WHERE user_id = 'test-u1' AND period_id = 'test-p1'`
+		// Expense lookup sorted by date DESC, created_at DESC (newest) without TEMP B-TREE
+		const expenseDatePlan = await db.run(
+			sql`EXPLAIN QUERY PLAN SELECT * FROM expense WHERE user_id = 'test-u1' AND period_id = 'test-p1' ORDER BY date DESC, created_at DESC LIMIT 15`
 		);
-		const expenseDetails = (expensePlan.results as Array<{ detail: string }>)
+		const expenseDateDetails = (expenseDatePlan.results as Array<{ detail: string }>)
 			.map((r) => r.detail)
 			.join(' ');
-		expect(expenseDetails).toContain('USING INDEX expense_user_id_period_id_idx');
-		expect(expenseDetails).not.toContain('SCAN TABLE expense');
+		expect(expenseDateDetails).toContain('USING INDEX expense_user_period_date_idx');
+		expect(expenseDateDetails).not.toContain('TEMP B-TREE');
+
+		// Expense lookup sorted by amount DESC, date DESC, created_at DESC (highest) without TEMP B-TREE
+		const expenseAmountPlan = await db.run(
+			sql`EXPLAIN QUERY PLAN SELECT * FROM expense WHERE user_id = 'test-u1' AND period_id = 'test-p1' ORDER BY amount DESC, date DESC, created_at DESC LIMIT 15`
+		);
+		const expenseAmountDetails = (expenseAmountPlan.results as Array<{ detail: string }>)
+			.map((r) => r.detail)
+			.join(' ');
+		expect(expenseAmountDetails).toContain('USING INDEX expense_user_period_amount_idx');
+		expect(expenseAmountDetails).not.toContain('TEMP B-TREE');
+
+		// Category spending aggregation uses covering index with zero TEMP B-TREE for GROUP BY
+		const aggPlan = await db.run(
+			sql`EXPLAIN QUERY PLAN SELECT category_id, cast(coalesce(sum(amount), 0) as int) FROM expense WHERE user_id = 'test-u1' AND period_id = 'test-p1' GROUP BY category_id`
+		);
+		const aggDetails = (aggPlan.results as Array<{ detail: string }>)
+			.map((r) => r.detail)
+			.join(' ');
+		expect(aggDetails).toContain('USING COVERING INDEX expense_user_period_category_amount_idx');
+		expect(aggDetails).not.toContain('TEMP B-TREE');
+
+		// Session, account, two_factor, and verification lookups avoid full table scans
+		for (const [query, expectedIdx] of [
+			["SELECT * FROM session WHERE user_id = 'u1'", 'session_user_id_idx'],
+			["SELECT * FROM account WHERE user_id = 'u1'", 'account_user_id_idx'],
+			["SELECT * FROM two_factor WHERE user_id = 'u1'", 'two_factor_user_id_idx'],
+			["SELECT * FROM verification WHERE identifier = 'a@b.com'", 'verification_identifier_idx']
+		] as const) {
+			const plan = await db.run(sql.raw(`EXPLAIN QUERY PLAN ${query}`));
+			const details = (plan.results as Array<{ detail: string }>).map((r) => r.detail).join(' ');
+			expect(details).toContain(`USING INDEX ${expectedIdx}`);
+		}
 	});
 });

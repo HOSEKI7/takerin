@@ -92,6 +92,13 @@
       "when": 1796842901444,
       "tag": "0012_superb_ares",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798352431746,
+      "tag": "0013_optimize_composite_and_auth_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -58,53 +58,59 @@ export async function getAdminAnalytics(
 ): Promise<AdminAnalyticsData> {
 	const db = getDb(d1);
 
-	// 1. Total Registered Users
-	const userCountRes = await db.select({ count: sql<number>`count(*)` }).from(schema.user);
-	const totalUsers = Number(userCountRes[0]?.count ?? 0);
-
-	// 2. Total Expenses Recorded & Total Expense Amount
-	const expenseCountRes = await db
-		.select({
-			count: sql<number>`count(*)`,
-			totalAmount: sql<number>`coalesce(sum(${schema.expense.amount}), 0)`
-		})
-		.from(schema.expense);
-	const totalExpenses = Number(expenseCountRes[0]?.count ?? 0);
-	const totalExpenseAmount = Number(expenseCountRes[0]?.totalAmount ?? 0);
-
-	// 3. DAU (Daily Active Users in the last 24 hours)
 	const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-	// Collect active user IDs from sessions, user record updates, and recorded expenses
-	const activeSessions = await db
-		.select({ userId: schema.session.userId })
-		.from(schema.session)
-		.where(
-			or(
-				gte(schema.session.updatedAt, twentyFourHoursAgo),
-				gte(schema.session.createdAt, twentyFourHoursAgo)
-			)
-		);
+	// Execute all independent analytics queries in parallel
+	const [userCountRes, expenseCountRes, activeSessions, activeUsers, activeExpenses, topCatRows] =
+		await Promise.all([
+			db.select({ count: sql<number>`count(*)` }).from(schema.user),
+			db
+				.select({
+					count: sql<number>`count(*)`,
+					totalAmount: sql<number>`coalesce(sum(${schema.expense.amount}), 0)`
+				})
+				.from(schema.expense),
+			db
+				.selectDistinct({ userId: schema.session.userId })
+				.from(schema.session)
+				.where(
+					or(
+						gte(schema.session.updatedAt, twentyFourHoursAgo),
+						gte(schema.session.createdAt, twentyFourHoursAgo)
+					)
+				),
+			db
+				.select({ id: schema.user.id })
+				.from(schema.user)
+				.where(
+					or(
+						gte(schema.user.updatedAt, twentyFourHoursAgo),
+						gte(schema.user.createdAt, twentyFourHoursAgo)
+					)
+				),
+			db
+				.selectDistinct({ userId: schema.expense.userId })
+				.from(schema.expense)
+				.where(
+					or(
+						gte(schema.expense.updatedAt, twentyFourHoursAgo),
+						gte(schema.expense.createdAt, twentyFourHoursAgo)
+					)
+				),
+			db
+				.select({
+					name: sql<string>`lower(trim(${schema.category.name}))`,
+					count: sql<number>`count(*)`
+				})
+				.from(schema.category)
+				.groupBy(sql`lower(trim(${schema.category.name}))`)
+				.orderBy(sql`count(*) desc`)
+				.limit(10)
+		]);
 
-	const activeUsers = await db
-		.select({ id: schema.user.id })
-		.from(schema.user)
-		.where(
-			or(
-				gte(schema.user.updatedAt, twentyFourHoursAgo),
-				gte(schema.user.createdAt, twentyFourHoursAgo)
-			)
-		);
-
-	const activeExpenses = await db
-		.select({ userId: schema.expense.userId })
-		.from(schema.expense)
-		.where(
-			or(
-				gte(schema.expense.updatedAt, twentyFourHoursAgo),
-				gte(schema.expense.createdAt, twentyFourHoursAgo)
-			)
-		);
+	const totalUsers = Number(userCountRes[0]?.count ?? 0);
+	const totalExpenses = Number(expenseCountRes[0]?.count ?? 0);
+	const totalExpenseAmount = Number(expenseCountRes[0]?.totalAmount ?? 0);
 
 	const activeIdSet = new Set<string>();
 	for (const s of activeSessions) {
@@ -117,17 +123,6 @@ export async function getAdminAnalytics(
 		activeIdSet.add(e.userId);
 	}
 	const dau = activeIdSet.size;
-
-	// 4. Top 10 Most Popular Categories by Name Frequency
-	const topCatRows = await db
-		.select({
-			name: sql<string>`lower(trim(${schema.category.name}))`,
-			count: sql<number>`count(*)`
-		})
-		.from(schema.category)
-		.groupBy(sql`lower(trim(${schema.category.name}))`)
-		.orderBy(sql`count(*) desc`)
-		.limit(10);
 
 	const topCategories = topCatRows.map((r) => ({
 		name: String(r.name),
@@ -150,40 +145,38 @@ export async function getAdminAnalytics(
 export async function getAdminUsers(d1: D1Database): Promise<AdminUserRecord[]> {
 	const db = getDb(d1);
 
-	// Get users
-	const users = await db
-		.select({
-			id: schema.user.id,
-			name: schema.user.name,
-			email: schema.user.email,
-			role: schema.user.role,
-			emailVerified: schema.user.emailVerified,
-			onboardingCompleted: schema.user.onboardingCompleted,
-			createdAt: schema.user.createdAt,
-			updatedAt: schema.user.updatedAt
-		})
-		.from(schema.user)
-		.orderBy(desc(schema.user.createdAt));
-
-	// Get latest session update per user
-	const sessionDates = await db
-		.select({
-			userId: schema.session.userId,
-			maxUpdated: sql<number>`max(${schema.session.updatedAt})`,
-			maxCreated: sql<number>`max(${schema.session.createdAt})`
-		})
-		.from(schema.session)
-		.groupBy(schema.session.userId);
-
-	// Get latest expense creation per user
-	const expenseDates = await db
-		.select({
-			userId: schema.expense.userId,
-			maxUpdated: sql<number>`max(${schema.expense.updatedAt})`,
-			maxCreated: sql<number>`max(${schema.expense.createdAt})`
-		})
-		.from(schema.expense)
-		.groupBy(schema.expense.userId);
+	// Fetch users, latest session dates, and latest expense dates in parallel
+	const [users, sessionDates, expenseDates] = await Promise.all([
+		db
+			.select({
+				id: schema.user.id,
+				name: schema.user.name,
+				email: schema.user.email,
+				role: schema.user.role,
+				emailVerified: schema.user.emailVerified,
+				onboardingCompleted: schema.user.onboardingCompleted,
+				createdAt: schema.user.createdAt,
+				updatedAt: schema.user.updatedAt
+			})
+			.from(schema.user)
+			.orderBy(desc(schema.user.createdAt)),
+		db
+			.select({
+				userId: schema.session.userId,
+				maxUpdated: sql<number>`max(${schema.session.updatedAt})`,
+				maxCreated: sql<number>`max(${schema.session.createdAt})`
+			})
+			.from(schema.session)
+			.groupBy(schema.session.userId),
+		db
+			.select({
+				userId: schema.expense.userId,
+				maxUpdated: sql<number>`max(${schema.expense.updatedAt})`,
+				maxCreated: sql<number>`max(${schema.expense.createdAt})`
+			})
+			.from(schema.expense)
+			.groupBy(schema.expense.userId)
+	]);
 
 	const lastSessionMap = new Map<string, Date>();
 	for (const s of sessionDates) {
@@ -399,7 +392,7 @@ export async function getSystemHealth(d1: D1Database): Promise<SystemHealthData>
 	const db = getDb(d1);
 	const startPing = Date.now();
 
-	// Ping & count queries
+	// Ping, table count queries, and AI call count queries in a single parallel batch
 	const [
 		userCount,
 		sessionCount,
@@ -409,7 +402,9 @@ export async function getSystemHealth(d1: D1Database): Promise<SystemHealthData>
 		incomeCount,
 		templateCount,
 		settingsCount,
-		healthCheckCount
+		healthCheckCount,
+		aiSummariesCount,
+		aiHealthLogsCount
 	] = await Promise.all([
 		db.select({ count: sql<number>`count(*)` }).from(schema.user),
 		db.select({ count: sql<number>`count(*)` }).from(schema.session),
@@ -419,7 +414,15 @@ export async function getSystemHealth(d1: D1Database): Promise<SystemHealthData>
 		db.select({ count: sql<number>`count(*)` }).from(schema.incomeSource),
 		db.select({ count: sql<number>`count(*)` }).from(schema.categoryTemplate),
 		db.select({ count: sql<number>`count(*)` }).from(schema.userSettings),
-		db.select({ count: sql<number>`count(*)` }).from(schema.healthCheck)
+		db.select({ count: sql<number>`count(*)` }).from(schema.healthCheck),
+		db
+			.select({ count: sql<number>`count(*)` })
+			.from(schema.monthlyPeriod)
+			.where(sql`${schema.monthlyPeriod.aiSummary} IS NOT NULL`),
+		db
+			.select({ count: sql<number>`count(*)` })
+			.from(schema.healthCheck)
+			.where(sql`${schema.healthCheck.service} in ('groq', 'gemini')`)
 	]);
 
 	const databaseLatencyMs = Date.now() - startPing;
@@ -437,17 +440,6 @@ export async function getSystemHealth(d1: D1Database): Promise<SystemHealthData>
 	};
 
 	const totalD1RowsEstimate = Object.values(tableBreakdown).reduce((acc, curr) => acc + curr, 0);
-
-	// Count AI calls: periods with generated AI summary + any logged health checks for AI
-	const aiSummariesCount = await db
-		.select({ count: sql<number>`count(*)` })
-		.from(schema.monthlyPeriod)
-		.where(sql`${schema.monthlyPeriod.aiSummary} IS NOT NULL`);
-
-	const aiHealthLogsCount = await db
-		.select({ count: sql<number>`count(*)` })
-		.from(schema.healthCheck)
-		.where(sql`${schema.healthCheck.service} in ('groq', 'gemini')`);
 
 	const aiCallsCount =
 		Number(aiSummariesCount[0]?.count ?? 0) + Number(aiHealthLogsCount[0]?.count ?? 0);
