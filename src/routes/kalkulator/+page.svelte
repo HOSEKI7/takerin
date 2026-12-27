@@ -248,7 +248,7 @@
 <div
 	class="min-h-screen bg-paper font-sans text-charcoal transition-colors dark:bg-dark-canvas dark:text-fog"
 >
-	<PublicNavbar currentPath="/kalkulator" />
+	<PublicNavbar />
 
 	<main class="py-10 sm:py-16">
 		<div class="mx-auto max-w-6xl px-4 sm:px-6">
@@ -648,5 +648,5 @@
 		</div>
 	</main>
 
-	<PublicFooter currentPath="/kalkulator" />
+	<PublicFooter />
 </div>

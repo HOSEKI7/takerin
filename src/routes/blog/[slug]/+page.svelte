@@ -250,5 +250,5 @@
 	</main>
 
 	<!-- Footer -->
-	<PublicFooter currentPath={`/blog/${data.post.slug}`} />
+	<PublicFooter />
 </div>

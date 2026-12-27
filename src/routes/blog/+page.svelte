@@ -243,5 +243,5 @@
 	</main>
 
 	<!-- Footer -->
-	<PublicFooter currentPath="/blog" />
+	<PublicFooter />
 </div>

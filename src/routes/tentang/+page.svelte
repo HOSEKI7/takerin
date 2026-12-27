@@ -131,7 +131,7 @@
 <div
 	class="min-h-screen bg-paper font-sans text-charcoal transition-colors dark:bg-dark-canvas dark:text-fog"
 >
-	<PublicNavbar currentPath="/tentang" />
+	<PublicNavbar />
 
 	<main class="py-12 sm:py-16">
 		<div class="mx-auto max-w-4xl px-4 sm:px-6">
@@ -287,5 +287,5 @@
 		</div>
 	</main>
 
-	<PublicFooter currentPath="/tentang" />
+	<PublicFooter />
 </div>

@@ -1,6 +1,14 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import BrandLogo from './BrandLogo.svelte';
+	import {
+		PUBLIC_FOOTER_NAV,
+		PUBLIC_LEGAL_LINKS,
+		PUBLIC_ACCOUNT_LINKS,
+		normalizePublicPath,
+		resolvePublicHref
+	} from '../navigation/public.js';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Shield01Icon, GithubIcon } from '@hugeicons/core-free-icons';
 
@@ -8,28 +16,12 @@
 		currentPath?: string;
 	}
 
-	let { currentPath = '/' }: Props = $props();
+	let { currentPath: propCurrentPath }: Props = $props();
 
-	const isLanding = $derived(currentPath === '/');
-
-	const navLinks = $derived(
-		isLanding
-			? [
-					{ label: 'Masalah', href: '#masalah' },
-					{ label: 'Fitur', href: '#fitur' },
-					{ label: 'Cara Kerja', href: '#cara-kerja' },
-					{ label: 'Kalkulator Gaji', href: resolve('/kalkulator') },
-					{ label: 'Blog', href: resolve('/blog') },
-					{ label: 'Tentang Takerin', href: resolve('/tentang') }
-				]
-			: [
-					{ label: 'Beranda', href: resolve('/') },
-					{ label: 'Kalkulator Gaji', href: resolve('/kalkulator') },
-					{ label: 'Blog', href: resolve('/blog') },
-					{ label: 'Tentang Takerin', href: resolve('/tentang') },
-					{ label: 'Masuk', href: resolve('/auth/login') },
-					{ label: 'Daftar Gratis', href: resolve('/auth/register') }
-				]
+	const currentPath = $derived(
+		normalizePublicPath(
+			propCurrentPath ?? (typeof page !== 'undefined' && page?.url ? page.url.pathname : '/')
+		)
 	);
 </script>
 
@@ -48,21 +40,29 @@
 					dalam jatah kategori berbasis persentase dan mencatat pengeluaran harian.
 				</p>
 				<div class="flex items-center gap-3 text-xs text-slate dark:text-pebble">
-					<HugeiconsIcon icon={Shield01Icon} size={16} class="text-spruce dark:text-lime-voltage" />
+					<HugeiconsIcon
+						icon={Shield01Icon}
+						size={16}
+						aria-hidden="true"
+						class="text-spruce dark:text-lime-voltage"
+					/>
 					<span>Privasi terjaga · 100% gratis tanpa iklan</span>
 				</div>
 			</div>
 
-			<!-- Navigation & Legal Columns -->
+			<!-- Navigation, Legal & Account Columns (consistent across all public routes) -->
 			<div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
 				<div>
 					<h3 class="text-xs font-semibold tracking-wider text-obsidian uppercase dark:text-paper">
 						Navigasi
 					</h3>
 					<ul class="mt-3 space-y-2 text-sm">
-						{#each navLinks as link (link.href)}
+						{#each PUBLIC_FOOTER_NAV as link (link.id)}
 							<li>
-								<a href={link.href} class="hover:text-forest-ink dark:hover:text-lime-voltage">
+								<a
+									href={resolvePublicHref(link, currentPath)}
+									class="hover:text-forest-ink dark:hover:text-lime-voltage"
+								>
 									{link.label}
 								</a>
 							</li>
@@ -75,30 +75,34 @@
 						Legal & Privasi
 					</h3>
 					<ul class="mt-3 space-y-2 text-sm">
-						<li>
-							<a
-								href={resolve('/privacy')}
-								class="hover:text-forest-ink dark:hover:text-lime-voltage"
-							>
-								Kebijakan Privasi
-							</a>
-						</li>
-						<li>
-							<a
-								href={resolve('/terms')}
-								class="hover:text-forest-ink dark:hover:text-lime-voltage"
-							>
-								Syarat & Ketentuan
-							</a>
-						</li>
+						{#each PUBLIC_LEGAL_LINKS as link (link.id)}
+							<li>
+								<a
+									href={resolve(link.route)}
+									class="hover:text-forest-ink dark:hover:text-lime-voltage"
+								>
+									{link.label}
+								</a>
+							</li>
+						{/each}
 					</ul>
 				</div>
 
 				<div>
 					<h3 class="text-xs font-semibold tracking-wider text-obsidian uppercase dark:text-paper">
-						Komunitas
+						Akun & Komunitas
 					</h3>
 					<ul class="mt-3 space-y-2 text-sm">
+						{#each PUBLIC_ACCOUNT_LINKS as link (link.id)}
+							<li>
+								<a
+									href={resolve(link.route)}
+									class="hover:text-forest-ink dark:hover:text-lime-voltage"
+								>
+									{link.label}
+								</a>
+							</li>
+						{/each}
 						<li>
 							<a
 								href="https://github.com/HOSEKI7/takerin"
@@ -106,16 +110,8 @@
 								rel="noopener noreferrer"
 								class="inline-flex items-center gap-1.5 hover:text-forest-ink dark:hover:text-lime-voltage"
 							>
-								<HugeiconsIcon icon={GithubIcon} size={16} />
+								<HugeiconsIcon icon={GithubIcon} size={16} aria-hidden="true" />
 								<span>GitHub</span>
-							</a>
-						</li>
-						<li>
-							<a
-								href={resolve('/tentang')}
-								class="hover:text-forest-ink dark:hover:text-lime-voltage"
-							>
-								Profil Pengembang
 							</a>
 						</li>
 					</ul>

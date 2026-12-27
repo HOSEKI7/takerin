@@ -65,7 +65,7 @@
 <div
 	class="min-h-screen bg-paper font-sans text-charcoal transition-colors dark:bg-dark-canvas dark:text-fog"
 >
-	<PublicNavbar currentPath="/privacy" />
+	<PublicNavbar />
 
 	<main class="py-12 sm:py-16">
 		<article class="mx-auto max-w-3xl px-4 sm:px-6">
@@ -186,5 +186,5 @@
 		</article>
 	</main>
 
-	<PublicFooter currentPath="/privacy" />
+	<PublicFooter />
 </div>

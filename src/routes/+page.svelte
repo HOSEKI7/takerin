@@ -411,7 +411,8 @@
 		<!-- Section 2: Problem Statement (Hook Relatable - NO EYEBROW) -->
 		<section
 			id="masalah"
-			class="border-t border-fog bg-fog/30 py-16 sm:py-20 dark:border-dark-border dark:bg-dark-surface/50"
+			tabindex="-1"
+			class="scroll-mt-16 border-t border-fog bg-fog/30 py-16 outline-none sm:py-20 dark:border-dark-border dark:bg-dark-surface/50"
 		>
 			<div class="mx-auto max-w-5xl px-4 sm:px-6">
 				<div class="text-center">
@@ -480,7 +481,7 @@
 		</section>
 
 		<!-- Section 3: Features Showcase (3 Fitur Utama - NO EYEBROW) -->
-		<section id="fitur" class="py-16 sm:py-20 lg:py-24">
+		<section id="fitur" tabindex="-1" class="scroll-mt-16 py-16 outline-none sm:py-20 lg:py-24">
 			<div class="mx-auto max-w-6xl px-4 sm:px-6">
 				<div class="text-center">
 					<h2
@@ -602,7 +603,8 @@
 		<!-- Section 4: How it Works (3 Langkah Simpel - WITH EYEBROW) -->
 		<section
 			id="cara-kerja"
-			class="border-t border-fog bg-fog/30 py-16 sm:py-20 lg:py-24 dark:border-dark-border dark:bg-dark-surface/50"
+			tabindex="-1"
+			class="scroll-mt-16 border-t border-fog bg-fog/30 py-16 outline-none sm:py-20 lg:py-24 dark:border-dark-border dark:bg-dark-surface/50"
 		>
 			<div class="mx-auto max-w-6xl px-4 sm:px-6">
 				<div class="text-center">
@@ -742,7 +744,8 @@
 		<!-- Section 5: FAQ Section (Pertanyaan Umum - Open by default for full content visibility) -->
 		<section
 			id="faq"
-			class="border-t border-fog bg-fog/30 py-16 sm:py-20 lg:py-24 dark:border-dark-border dark:bg-dark-surface/50"
+			tabindex="-1"
+			class="scroll-mt-16 border-t border-fog bg-fog/30 py-16 outline-none sm:py-20 lg:py-24 dark:border-dark-border dark:bg-dark-surface/50"
 		>
 			<div class="mx-auto max-w-4xl px-4 sm:px-6">
 				<div class="text-center">
@@ -808,7 +811,7 @@
 	</main>
 
 	<!-- Section 7: Footer -->
-	<PublicFooter currentPath="/" />
+	<PublicFooter />
 
 	<SupportMascot />
 </div>
