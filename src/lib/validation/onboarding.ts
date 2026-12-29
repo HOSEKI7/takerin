@@ -1,3 +1,12 @@
+import {
+	formatDateISOInTimeZone,
+	getFirstPayDateOnOrAfter,
+	addDaysISO,
+	getDaysInMonth
+} from './period.js';
+
+export { getDaysInMonth };
+
 export interface IncomeSourceInput {
 	name: string;
 	amount: number | string;
@@ -217,13 +226,6 @@ export function validateCategories(
 }
 
 /**
- * Returns the number of days in a given month.
- */
-export function getDaysInMonth(year: number, monthIndex: number): number {
-	return new Date(year, monthIndex + 1, 0).getDate();
-}
-
-/**
  * Formats a Date to ISO date string 'YYYY-MM-DD'.
  */
 export function formatDateISO(d: Date): string {
@@ -235,46 +237,18 @@ export function formatDateISO(d: Date): string {
 
 /**
  * Calculates start_date and end_date for the first Periode Bulan:
- * - start_date = today (ISO YYYY-MM-DD)
+ * - start_date = today (ISO YYYY-MM-DD in user timezone, default Asia/Jakarta)
  * - end_date = 1 day before the next pay date (with fallback for day 31 / month length)
  */
 export function calculatePeriodDates(
 	today: Date,
-	payDay: number
+	payDay: number,
+	timeZone?: string | null
 ): { startDate: string; endDate: string } {
-	const currentYear = today.getFullYear();
-	const currentMonth = today.getMonth(); // 0-indexed
-	const currentDay = today.getDate();
-
-	const daysInCurrentMonth = getDaysInMonth(currentYear, currentMonth);
-	const clampedPayDayCurrent = Math.min(payDay, daysInCurrentMonth);
-
-	let nextPayYear: number;
-	let nextPayMonth: number;
-	let nextPayDay: number;
-
-	if (currentDay < clampedPayDayCurrent) {
-		// Pay day in current month is still upcoming
-		nextPayYear = currentYear;
-		nextPayMonth = currentMonth;
-		nextPayDay = clampedPayDayCurrent;
-	} else {
-		// Pay day for this month has passed or is today; next pay day is next month
-		if (currentMonth === 11) {
-			nextPayYear = currentYear + 1;
-			nextPayMonth = 0;
-		} else {
-			nextPayYear = currentYear;
-			nextPayMonth = currentMonth + 1;
-		}
-		const daysInNextMonth = getDaysInMonth(nextPayYear, nextPayMonth);
-		nextPayDay = Math.min(payDay, daysInNextMonth);
-	}
-
-	const endDateObj = new Date(nextPayYear, nextPayMonth, nextPayDay - 1);
-
+	const startDate = formatDateISOInTimeZone(today, timeZone);
+	const nextPayDate = getFirstPayDateOnOrAfter(addDaysISO(startDate, 1), payDay);
 	return {
-		startDate: formatDateISO(today),
-		endDate: formatDateISO(endDateObj)
+		startDate,
+		endDate: addDaysISO(nextPayDate, -1)
 	};
 }

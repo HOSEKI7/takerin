@@ -69,6 +69,19 @@ describe('Income Validation (Seam 2)', () => {
 				'Income sources can only be changed before 1 day prior to the next payday.'
 			);
 		});
+
+		it('locks according to the user timezone at midnight boundary', () => {
+			const activePeriodEndDate = '2026-10-24';
+			const wibMidnightH1 = new Date('2026-10-23T17:30:00.000Z'); // 2026-10-24 00:30 WIB
+
+			expect(
+				validateIncomeEditable(activePeriodEndDate, 'active', wibMidnightH1, 'id', 'UTC').isLocked
+			).toBe(false);
+			expect(
+				validateIncomeEditable(activePeriodEndDate, 'active', wibMidnightH1, 'id', 'Asia/Jakarta')
+					.isLocked
+			).toBe(true);
+		});
 	});
 
 	describe('validateIncomeSources', () => {

@@ -573,4 +573,155 @@ describe('Period Lifecycle D1 Database Operations (Seam 2)', () => {
 			).rejects.toThrow('Periode Bulan tidak ditemukan atau tidak aktif.');
 		});
 	});
+
+	describe('Lazy Bridge Extension, Timezone & Concurrency Guard', () => {
+		it('extends active period on Dec 28 when payDay changed 28 -> 1, then rolls over on Jan 1 WIB', async () => {
+			const p2Id = 'period-bridge-dec';
+			const oldDate = new Date('2026-12-18T03:58:00.000Z');
+
+			await db.insert(userSettings).values({
+				id: 'set-bridge',
+				userId: testUserId,
+				payDay: 1, // changed from 28 -> 1 on Dec 18
+				language: 'id',
+				theme: 'light',
+				createdAt: oldDate,
+				updatedAt: oldDate
+			});
+
+			await db.insert(monthlyPeriod).values({
+				id: p2Id,
+				userId: testUserId,
+				startDate: '2026-11-28',
+				endDate: '2026-12-27',
+				payDay: 28,
+				totalIncome: 3000000,
+				status: 'active',
+				incomeConfirmedAt: oldDate,
+				createdAt: oldDate
+			});
+
+			await db.insert(incomeSource).values({
+				id: 'inc-bridge-1',
+				userId: testUserId,
+				periodId: p2Id,
+				name: 'Gaji Pokok',
+				amount: 3000000,
+				createdAt: oldDate,
+				updatedAt: oldDate
+			});
+
+			await db.insert(category).values([
+				{
+					id: 'cat-bridge-active',
+					userId: testUserId,
+					periodId: p2Id,
+					name: 'Kebutuhan',
+					percentage: 100,
+					isSavings: false,
+					status: 'active',
+					createdAt: oldDate,
+					updatedAt: oldDate
+				},
+				{
+					id: 'cat-bridge-frozen',
+					userId: testUserId,
+					periodId: p2Id,
+					name: 'Lama',
+					percentage: 10,
+					isSavings: false,
+					status: 'frozen',
+					createdAt: oldDate,
+					updatedAt: oldDate
+				}
+			]);
+
+			// Dec 28 12:01 WIB -> extend in place to 2026-12-31 without closing or clearing incomeConfirmedAt
+			const extRes = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2026-12-28T05:01:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(extRes.transitioned).toBe(false);
+			expect(extRes.extended).toBe(true);
+			expect(extRes.period?.id).toBe(p2Id);
+			expect(extRes.period?.endDate).toBe('2026-12-31');
+			expect(extRes.period?.incomeConfirmedAt).not.toBeNull();
+
+			// Dec 29 -> keep same extended period
+			const keepRes = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2026-12-29T12:46:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(keepRes.transitioned).toBe(false);
+			expect(keepRes.period?.id).toBe(p2Id);
+			expect(keepRes.period?.endDate).toBe('2026-12-31');
+
+			// 2026-12-31T17:30:00Z = 2027-01-01 00:30 WIB -> rollover immediately in Asia/Jakarta
+			const rollRes = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2026-12-31T17:30:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(rollRes.transitioned).toBe(true);
+			expect(rollRes.period?.id).not.toBe(p2Id);
+			expect(rollRes.period?.startDate).toBe('2027-01-01');
+			expect(rollRes.period?.endDate).toBe('2027-01-31');
+			expect(rollRes.period?.payDay).toBe(1);
+			expect(rollRes.period?.incomeConfirmedAt).toBeNull();
+
+			const newCats = await db
+				.select()
+				.from(category)
+				.where(eq(category.periodId, rollRes.period!.id));
+			expect(newCats).toHaveLength(1);
+			expect(newCats[0].name).toBe('Kebutuhan');
+		});
+
+		it('enforces single active period under concurrent rollover calls', async () => {
+			const oldDate = new Date('2026-09-25T00:00:00.000Z');
+			const rolloverTime = new Date('2026-10-25T05:00:00.000Z');
+
+			await db.insert(userSettings).values({
+				id: 'set-race',
+				userId: testUserId,
+				payDay: 25,
+				language: 'id',
+				theme: 'light',
+				createdAt: oldDate,
+				updatedAt: oldDate
+			});
+
+			await db.insert(monthlyPeriod).values({
+				id: 'p-race-old',
+				userId: testUserId,
+				startDate: '2026-09-25',
+				endDate: '2026-10-24',
+				payDay: 25,
+				totalIncome: 5000000,
+				status: 'active',
+				incomeConfirmedAt: oldDate,
+				createdAt: oldDate
+			});
+
+			const [resA, resB] = await Promise.all([
+				ensureActivePeriod(proxy.env.DB, testUserId, rolloverTime, 'Asia/Jakarta'),
+				ensureActivePeriod(proxy.env.DB, testUserId, rolloverTime, 'Asia/Jakarta')
+			]);
+
+			const activeRows = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(and(eq(monthlyPeriod.userId, testUserId), eq(monthlyPeriod.status, 'active')));
+
+			expect(activeRows).toHaveLength(1);
+			expect(resA.period?.id).toBe(activeRows[0].id);
+			expect(resB.period?.id).toBe(activeRows[0].id);
+			expect([resA.transitioned, resB.transitioned].filter(Boolean)).toHaveLength(1);
+		});
+	});
 });

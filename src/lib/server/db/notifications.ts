@@ -1,6 +1,7 @@
 import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { getDb } from './index.js';
 import * as schema from './schema.js';
+import { invalidateActivePeriodCache } from './period.js';
 import type {
 	InAppNotificationDTO,
 	InAppNotificationType,
@@ -287,6 +288,10 @@ export async function upsertNotificationPreference(
 			}
 		})
 		.returning();
+
+	if (patch.timezone !== undefined) {
+		invalidateActivePeriodCache(userId);
+	}
 
 	return toPreferenceDTO(rows[0]);
 }

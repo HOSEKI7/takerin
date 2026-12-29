@@ -1,8 +1,38 @@
 import type { PageServerLoad, Actions } from './$types.js';
 import { redirect, fail } from '@sveltejs/kit';
 import { confirmPeriodIncome } from '#lib/server/db/period.js';
-import { getIncomeSources } from '#lib/server/db/onboarding.js';
+import { getIncomeSources, getUserSettings } from '#lib/server/db/onboarding.js';
+import { getNotificationPreference } from '#lib/server/db/notifications.js';
 import { validateIncomeEditable, validateIncomeSources } from '#lib/validation/income.js';
+import {
+	DEFAULT_TIMEZONE,
+	previewPayDayTransition,
+	resolveTimeZone
+} from '#lib/validation/period.js';
+
+async function resolveIncomeLockContext(
+	d1: D1Database,
+	userId: string,
+	activePeriod: { startDate: string; endDate: string; payDay: number }
+): Promise<{ timeZone: string; effectiveEndDate: string }> {
+	if (typeof (d1 as Partial<D1Database>).prepare !== 'function') {
+		return { timeZone: DEFAULT_TIMEZONE, effectiveEndDate: activePeriod.endDate };
+	}
+
+	const [settings, pref] = await Promise.all([
+		getUserSettings(d1, userId).catch(() => null),
+		getNotificationPreference(d1, userId).catch(() => null)
+	]);
+
+	const timeZone = resolveTimeZone(pref?.timezone ?? DEFAULT_TIMEZONE);
+	const targetPayDay = settings?.payDay ?? activePeriod.payDay;
+	const preview = previewPayDayTransition(activePeriod, targetPayDay);
+
+	return {
+		timeZone,
+		effectiveEndDate: preview.effectiveEndDate
+	};
+}
 
 export const load: PageServerLoad = async ({ locals, platform, cookies }) => {
 	if (!locals.user) {
@@ -19,18 +49,22 @@ export const load: PageServerLoad = async ({ locals, platform, cookies }) => {
 			activePeriod?.endDate,
 			activePeriod?.status,
 			new Date(),
-			locale
+			locale,
+			DEFAULT_TIMEZONE
 		);
 		return {
 			activePeriod: null,
+			effectiveEndDate: null,
 			incomeSources: [],
 			isLocked: true,
 			lockReason: editability.reason ?? 'no_active_period'
 		};
 	}
 
-	// Fetch income sources for this active period (with fallback to legacy if modern period records are not yet initialized)
-	const rawSources = await getIncomeSources(platform.env.DB, locals.user.id, activePeriod.id);
+	const [rawSources, lockContext] = await Promise.all([
+		getIncomeSources(platform.env.DB, locals.user.id, activePeriod.id),
+		resolveIncomeLockContext(platform.env.DB, locals.user.id, activePeriod)
+	]);
 
 	const incomeSources = rawSources.map((s) => ({
 		id: s.id,
@@ -39,14 +73,16 @@ export const load: PageServerLoad = async ({ locals, platform, cookies }) => {
 	}));
 
 	const editability = validateIncomeEditable(
-		activePeriod.endDate,
+		lockContext.effectiveEndDate,
 		activePeriod.status,
 		new Date(),
-		locale
+		locale,
+		lockContext.timeZone
 	);
 
 	return {
 		activePeriod,
+		effectiveEndDate: lockContext.effectiveEndDate,
 		incomeSources,
 		isLocked: editability.isLocked,
 		lockReason: editability.reason ?? null
@@ -78,12 +114,19 @@ export const actions: Actions = {
 			});
 		}
 
-		// Enforce H-1 payday lock rule
+		const lockContext = await resolveIncomeLockContext(
+			platform.env.DB,
+			locals.user.id,
+			activePeriod
+		);
+
+		// Enforce H-1 payday lock rule in user's configured timezone using effective end date
 		const editability = validateIncomeEditable(
-			activePeriod.endDate,
+			lockContext.effectiveEndDate,
 			activePeriod.status,
 			new Date(),
-			locale
+			locale,
+			lockContext.timeZone
 		);
 		if (editability.isLocked) {
 			return fail(400, {

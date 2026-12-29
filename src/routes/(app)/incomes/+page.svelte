@@ -199,7 +199,9 @@
 					</h3>
 					<p class="text-xs leading-relaxed text-charcoal sm:text-sm dark:text-pebble">
 						{#if data.lockReason === 'h_minus_1_passed'}
-							{t('incomes.bannerLockedH1', { endDate: data.activePeriod?.endDate ?? '' })}
+							{t('incomes.bannerLockedH1', {
+								endDate: data.effectiveEndDate ?? ''
+							})}
 						{:else if data.lockReason === 'period_completed'}
 							{t('incomes.bannerLockedCompleted')}
 						{:else}
@@ -209,7 +211,7 @@
 				</div>
 			</div>
 		</Card>
-	{:else if data.activePeriod?.endDate}
+	{:else if data.effectiveEndDate}
 		<!-- H-1 Cutoff Notice for Active Period -->
 		<div
 			class="flex items-center gap-2.5 rounded-xl border border-fog bg-linen-mist/30 px-4 py-3 text-xs text-slate sm:text-sm dark:border-dark-border dark:bg-dark-card/50 dark:text-pebble"
@@ -219,7 +221,9 @@
 				class="h-4 w-4 shrink-0 text-forest-ink dark:text-lime-voltage"
 			/>
 			<span>
-				{t('incomes.hMinus1Notice', { endDate: data.activePeriod.endDate })}
+				{t('incomes.hMinus1Notice', {
+					endDate: data.effectiveEndDate
+				})}
 			</span>
 		</div>
 	{/if}

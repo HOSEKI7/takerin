@@ -16,15 +16,33 @@ import {
 } from '#lib/validation/settings.js';
 import { validateFeedbackInput } from '#lib/validation/feedback.js';
 import {
-	buildDefaultNotificationPreference,
 	getNotificationPreference,
+	buildDefaultNotificationPreference,
 	listUserPushSubscriptionItems
 } from '#lib/server/db/notifications.js';
+import {
+	DEFAULT_TIMEZONE,
+	formatDateISOInTimeZone,
+	previewPayDayTransition,
+	resolveTimeZone
+} from '#lib/validation/period.js';
 import { getVapidPublicKey } from '#lib/server/notifications/web-push.js';
 import type {
 	NotificationPreferenceDTO,
 	PushSubscriptionItemDTO
 } from '#lib/notifications/types.js';
+
+async function safeGetUserTimeZone(d1: D1Database, userId: string): Promise<string> {
+	if (typeof (d1 as Partial<D1Database>).prepare !== 'function') {
+		return DEFAULT_TIMEZONE;
+	}
+	try {
+		const pref = await getNotificationPreference(d1, userId);
+		return resolveTimeZone(pref.timezone);
+	} catch {
+		return DEFAULT_TIMEZONE;
+	}
+}
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	if (!locals.user) {
@@ -65,10 +83,22 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		}
 	}
 
+	const timeZone = resolveTimeZone(notificationPreferences.timezone);
+	const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
+	const payDayTransition = data.activePeriod
+		? previewPayDayTransition(data.activePeriod, data.settings.payDay)
+		: null;
+	const isInTransitionLock = Boolean(
+		payDayTransition && payDayTransition.isExtended && todayISO >= payDayTransition.originalEndDate
+	);
+
 	return {
 		profile: data.user,
 		settings: data.settings,
 		activePeriod: data.activePeriod,
+		payDayTransition,
+		isInTransitionLock,
+		todayISO,
 		periods,
 		notificationPreferences,
 		pushSubscriptions,
@@ -108,9 +138,15 @@ export const actions: Actions = {
 			throw redirect(303, '/auth/login');
 		}
 
+		const rawLocale = cookies?.get?.('takerin_lang');
+		const locale: 'id' | 'en' = rawLocale === 'en' ? 'en' : 'id';
+
 		const d1 = platform?.env?.DB;
 		if (!d1) {
-			return fail(500, { settingsError: 'Database tidak tersedia.' });
+			return fail(500, {
+				settingsError:
+					locale === 'en' ? 'Database service unavailable.' : 'Database tidak tersedia.'
+			});
 		}
 
 		const formData = await request.formData();
@@ -118,7 +154,10 @@ export const actions: Actions = {
 		const rawLanguage = formData.get('language');
 		const rawTheme = formData.get('theme');
 
-		const currentData = await getUserSettingsWithProfile(d1, locals.user.id);
+		const [currentData, timeZone] = await Promise.all([
+			getUserSettingsWithProfile(d1, locals.user.id),
+			safeGetUserTimeZone(d1, locals.user.id)
+		]);
 		if (!currentData) {
 			throw redirect(303, '/auth/login');
 		}
@@ -127,18 +166,34 @@ export const actions: Actions = {
 
 		// 1. Pay Day update
 		if (rawPayDay !== null && rawPayDay !== '') {
-			const activePeriodEndDate = currentData.activePeriod?.endDate ?? '';
+			const activePeriod = currentData.activePeriod;
+			const transition = activePeriod
+				? previewPayDayTransition(activePeriod, currentData.settings.payDay)
+				: null;
+			const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
+			const isInTransition = Boolean(
+				transition && transition.isExtended && todayISO >= transition.originalEndDate
+			);
+
 			const valPayDay = validatePayDate(
 				rawPayDay,
 				currentData.settings.payDay,
-				activePeriodEndDate,
-				new Date()
+				activePeriod?.endDate ?? '',
+				new Date(),
+				{
+					timeZone,
+					locale,
+					isInTransition,
+					lockEndDate: transition?.originalEndDate
+				}
 			);
 
 			if (!valPayDay.valid || valPayDay.payDay === undefined) {
 				return fail(400, { settingsError: valPayDay.error });
 			}
-			payload.payDay = valPayDay.payDay;
+			if (!valPayDay.unchanged) {
+				payload.payDay = valPayDay.payDay;
+			}
 		}
 
 		// 2. Language update
@@ -169,7 +224,8 @@ export const actions: Actions = {
 
 		return {
 			success: true,
-			settingsMessage: 'Pengaturan berhasil disimpan.'
+			settingsMessage:
+				locale === 'en' ? 'Settings saved successfully.' : 'Pengaturan berhasil disimpan.'
 		};
 	},
 

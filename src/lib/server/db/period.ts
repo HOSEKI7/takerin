@@ -1,7 +1,12 @@
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { getDb } from './index.js';
 import * as schema from './schema.js';
-import { isPeriodExpired, calculateCurrentPeriodDates } from '#lib/validation/period.js';
+import {
+	DEFAULT_TIMEZONE,
+	formatDateISOInTimeZone,
+	resolvePeriodTransition,
+	resolveTimeZone
+} from '#lib/validation/period.js';
 import { calculateTotalIncome, type IncomeSourceInput } from '#lib/validation/onboarding.js';
 
 export type { IncomeSourceInput };
@@ -9,10 +14,13 @@ export type { IncomeSourceInput };
 export interface EnsureActivePeriodResult {
 	period: typeof schema.monthlyPeriod.$inferSelect | null;
 	transitioned: boolean;
+	extended?: boolean;
 }
 
 interface CachedActivePeriod {
 	period: typeof schema.monthlyPeriod.$inferSelect | null;
+	payDay: number;
+	timeZone: string;
 	cachedAt: number;
 }
 
@@ -27,46 +35,72 @@ export function invalidateActivePeriodCache(userId?: string): void {
 	}
 }
 
+function isUniqueConstraintError(err: unknown): boolean {
+	if (!err) return false;
+	const msg = err instanceof Error ? err.message : String(err);
+	const causeMsg = err instanceof Error && err.cause instanceof Error ? err.cause.message : '';
+	const combined = `${msg} ${causeMsg}`;
+	return /UNIQUE constraint failed/i.test(combined);
+}
+
 /**
- * Ensures that the user has an up-to-date active monthly period.
- * If the currently active period's endDate has passed relative to `now`,
- * this function auto-transitions to the current cycle:
- * 1. Snapshots previous period status to 'completed'.
- * 2. Copies all active categories (omitting frozen categories).
- * 3. Persists income sources to recalculate total_income.
- * 4. Calculates new period start & end dates (accounting for payDay fallback and gap periods).
- * 5. Fresh start: new period has 0 expenses.
- * All DB modifications are executed atomically in a D1 batch.
+ * Ensures that the user has an up-to-date active monthly period using their configured timezone
+ * (from notification_preference.timezone, falling back to Asia/Jakarta).
+ *
+ * When todayISO > activePeriod.endDate:
+ * - If user changed payDay and the next occurrence of the new payDay is still in the future,
+ *   extends the active period in place (Lazy Bridge Extension) without resetting or overlapping.
+ * - Otherwise, rolls over atomically: marks old period 'completed', inserts the new active period,
+ *   clones active categories (omitting frozen), and clones income sources with fresh 0 expenses.
+ *
+ * Handles concurrent rollover races idempotently via partial unique index fallback.
  */
 export async function ensureActivePeriod(
 	d1: D1Database,
 	userId: string,
-	now?: Date
+	now?: Date,
+	timeZoneOverride?: string | null
 ): Promise<EnsureActivePeriodResult> {
 	const effectiveNow = now ?? new Date();
 
-	// Only utilize in-memory caching when running in real-time mode (now was not overridden for time-travel)
-	if (!now) {
+	// Only utilize in-memory caching when running in real-time mode (now & timeZoneOverride not overridden)
+	if (!now && !timeZoneOverride) {
 		const cached = activePeriodCache.get(userId);
-		if (
-			cached &&
-			Date.now() - cached.cachedAt < ACTIVE_PERIOD_CACHE_TTL_MS &&
-			cached.period &&
-			!isPeriodExpired(cached.period.endDate, effectiveNow)
-		) {
-			return { period: cached.period, transitioned: false };
+		if (cached && Date.now() - cached.cachedAt < ACTIVE_PERIOD_CACHE_TTL_MS && cached.period) {
+			const cachedTodayISO = formatDateISOInTimeZone(effectiveNow, cached.timeZone);
+			const cachedDecision = resolvePeriodTransition(cached.period, cached.payDay, cachedTodayISO);
+			if (cachedDecision.action === 'keep') {
+				return { period: cached.period, transitioned: false };
+			}
 		}
 	}
 
 	const db = getDb(d1);
 
-	// 1. Fetch current active period
-	const activePeriods = await db
-		.select()
-		.from(schema.monthlyPeriod)
-		.where(and(eq(schema.monthlyPeriod.userId, userId), eq(schema.monthlyPeriod.status, 'active')))
-		.orderBy(desc(schema.monthlyPeriod.createdAt))
-		.limit(1);
+	// 1. Fetch current active period, userSettings (latest payDay), and user timezone concurrently
+	const [activePeriods, settingsList, prefRows] = await Promise.all([
+		db
+			.select()
+			.from(schema.monthlyPeriod)
+			.where(
+				and(eq(schema.monthlyPeriod.userId, userId), eq(schema.monthlyPeriod.status, 'active'))
+			)
+			.orderBy(desc(schema.monthlyPeriod.createdAt))
+			.limit(1),
+		db
+			.select({ payDay: schema.userSettings.payDay })
+			.from(schema.userSettings)
+			.where(eq(schema.userSettings.userId, userId))
+			.limit(1),
+		timeZoneOverride
+			? Promise.resolve([])
+			: db
+					.select({ timezone: schema.notificationPreference.timezone })
+					.from(schema.notificationPreference)
+					.where(eq(schema.notificationPreference.userId, userId))
+					.limit(1)
+					.catch(() => [] as Array<{ timezone: string }>)
+	]);
 
 	const activePeriod = activePeriods[0] ?? null;
 
@@ -75,47 +109,75 @@ export async function ensureActivePeriod(
 		return { period: null, transitioned: false };
 	}
 
-	// 2. Check if active period is expired
-	if (!isPeriodExpired(activePeriod.endDate, effectiveNow)) {
-		if (!now) {
-			activePeriodCache.set(userId, { period: activePeriod, cachedAt: Date.now() });
+	const payDay = settingsList[0]?.payDay ?? activePeriod.payDay;
+	const timeZone = resolveTimeZone(timeZoneOverride ?? prefRows[0]?.timezone ?? DEFAULT_TIMEZONE);
+	const todayISO = formatDateISOInTimeZone(effectiveNow, timeZone);
+
+	const decision = resolvePeriodTransition(activePeriod, payDay, todayISO);
+
+	// 2. Active period still covers todayISO
+	if (decision.action === 'keep') {
+		if (!now && !timeZoneOverride) {
+			activePeriodCache.set(userId, {
+				period: activePeriod,
+				payDay,
+				timeZone,
+				cachedAt: Date.now()
+			});
 		}
 		return { period: activePeriod, transitioned: false };
 	}
 
-	// 3. Period is expired: perform auto-transition!
-	// Retrieve userSettings to obtain latest payDay
-	const settingsList = await db
-		.select()
-		.from(schema.userSettings)
-		.where(eq(schema.userSettings.userId, userId))
-		.limit(1);
+	// 3. Lazy Bridge Extension: keep current period active until H-1 before new payDay
+	if (decision.action === 'extend') {
+		await db
+			.update(schema.monthlyPeriod)
+			.set({ endDate: decision.newEndDate })
+			.where(
+				and(eq(schema.monthlyPeriod.id, activePeriod.id), eq(schema.monthlyPeriod.status, 'active'))
+			);
 
-	const payDay = settingsList[0]?.payDay ?? activePeriod.payDay;
+		const extendedPeriod: typeof schema.monthlyPeriod.$inferSelect = {
+			...activePeriod,
+			endDate: decision.newEndDate
+		};
 
-	// Calculate new period dates
-	const { startDate, endDate } = calculateCurrentPeriodDates(effectiveNow, payDay);
+		if (!now && !timeZoneOverride) {
+			activePeriodCache.set(userId, {
+				period: extendedPeriod,
+				payDay,
+				timeZone,
+				cachedAt: Date.now()
+			});
+		}
 
-	// Fetch active categories from the old period (omit frozen ones)
-	const activeCategories = await db
-		.select()
-		.from(schema.category)
-		.where(
-			and(
-				eq(schema.category.userId, userId),
-				eq(schema.category.periodId, activePeriod.id),
-				eq(schema.category.status, 'active')
+		return { period: extendedPeriod, transitioned: false, extended: true };
+	}
+
+	// 4. Rollover to new active period atomically
+	const [activeCategories, periodIncomeSources] = await Promise.all([
+		db
+			.select()
+			.from(schema.category)
+			.where(
+				and(
+					eq(schema.category.userId, userId),
+					eq(schema.category.periodId, activePeriod.id),
+					eq(schema.category.status, 'active')
+				)
+			),
+		db
+			.select()
+			.from(schema.incomeSource)
+			.where(
+				and(
+					eq(schema.incomeSource.userId, userId),
+					eq(schema.incomeSource.periodId, activePeriod.id)
+				)
 			)
-		);
+	]);
 
-	// Fetch income sources from old active period to clone to new period
-	let incomeSources = await db
-		.select()
-		.from(schema.incomeSource)
-		.where(
-			and(eq(schema.incomeSource.userId, userId), eq(schema.incomeSource.periodId, activePeriod.id))
-		);
-
+	let incomeSources = periodIncomeSources;
 	// Fallback for legacy records without periodId
 	if (incomeSources.length === 0) {
 		incomeSources = await db
@@ -131,9 +193,9 @@ export async function ensureActivePeriod(
 	const newPeriodRecord: typeof schema.monthlyPeriod.$inferSelect = {
 		id: newPeriodId,
 		userId,
-		startDate,
-		endDate,
-		payDay,
+		startDate: decision.startDate,
+		endDate: decision.endDate,
+		payDay: decision.payDay,
 		totalIncome,
 		status: 'active',
 		aiSummary: null,
@@ -145,12 +207,14 @@ export async function ensureActivePeriod(
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const batchStatements: any[] = [];
 
-	// Update old period to 'completed'
+	// Update old period to 'completed' (guarded by status = 'active')
 	batchStatements.push(
 		db
 			.update(schema.monthlyPeriod)
 			.set({ status: 'completed' })
-			.where(eq(schema.monthlyPeriod.id, activePeriod.id))
+			.where(
+				and(eq(schema.monthlyPeriod.id, activePeriod.id), eq(schema.monthlyPeriod.status, 'active'))
+			)
 	);
 
 	// Insert new active monthly period
@@ -188,10 +252,43 @@ export async function ensureActivePeriod(
 		batchStatements.push(db.insert(schema.incomeSource).values(newIncomeSources));
 	}
 
-	await db.batch(batchStatements as [(typeof batchStatements)[0], ...typeof batchStatements]);
+	try {
+		await db.batch(batchStatements as [(typeof batchStatements)[0], ...typeof batchStatements]);
+	} catch (err) {
+		if (isUniqueConstraintError(err)) {
+			// Another concurrent request already rolled over this user's active period
+			const winners = await db
+				.select()
+				.from(schema.monthlyPeriod)
+				.where(
+					and(eq(schema.monthlyPeriod.userId, userId), eq(schema.monthlyPeriod.status, 'active'))
+				)
+				.orderBy(desc(schema.monthlyPeriod.createdAt))
+				.limit(1);
 
-	if (!now) {
-		activePeriodCache.set(userId, { period: newPeriodRecord, cachedAt: Date.now() });
+			const winner = winners[0] ?? null;
+			if (winner) {
+				if (!now && !timeZoneOverride) {
+					activePeriodCache.set(userId, {
+						period: winner,
+						payDay,
+						timeZone,
+						cachedAt: Date.now()
+					});
+				}
+				return { period: winner, transitioned: false };
+			}
+		}
+		throw err;
+	}
+
+	if (!now && !timeZoneOverride) {
+		activePeriodCache.set(userId, {
+			period: newPeriodRecord,
+			payDay,
+			timeZone,
+			cachedAt: Date.now()
+		});
 	}
 
 	return {

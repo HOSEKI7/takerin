@@ -3,7 +3,13 @@ import { getDb } from '#lib/server/db/index.js';
 import * as schema from '#lib/server/db/schema.js';
 import { buildDefaultNotificationPreference } from '#lib/server/db/notifications.js';
 import type { NotificationPreferenceDTO } from '#lib/notifications/types.js';
-import { calculateCurrentPeriodDates } from '#lib/validation/period.js';
+import {
+	addDaysISO,
+	calculateCurrentPeriodDatesFromISO,
+	diffDaysISO,
+	previewPayDayTransition,
+	resolvePeriodTransition
+} from '#lib/validation/period.js';
 import {
 	DEFAULT_TIMEZONE,
 	isValidIanaTimeZone,
@@ -53,7 +59,7 @@ export interface ProcessScheduledNotificationsResult {
 	evaluatedAt: string;
 }
 
-const MS_PER_DAY = 86_400_000;
+export { addDaysISO, diffDaysISO };
 const PAYDAY_TRIGGER_HOUR = 9;
 const LOCK_H2_TRIGGER_HOUR = 18;
 const LOCK_H1_TRIGGER_HOUR = 9;
@@ -80,25 +86,8 @@ function parseISODateParts(dateISO: string): [number, number, number] {
 }
 
 /**
- * Adds or subtracts calendar days in a DST-safe UTC calendar calculation.
- */
-export function addDaysISO(dateISO: string, deltaDays: number): string {
-	const [y, m, d] = parseISODateParts(dateISO);
-	return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
-}
-
-/**
- * Computes integer calendar day difference (`laterISO - earlierISO`).
- */
-export function diffDaysISO(laterISO: string, earlierISO: string): number {
-	const [ly, lm, ld] = parseISODateParts(laterISO);
-	const [ey, em, ed] = parseISODateParts(earlierISO);
-	return Math.round((Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / MS_PER_DAY);
-}
-
-/**
  * Creates a Date anchored to the JS runtime's local calendar components for `localDateISO`
- * so `calculateCurrentPeriodDates()` returns deterministic period boundaries regardless of server TZ.
+ * so date comparisons remain deterministic regardless of server TZ.
  */
 export function toPeriodAnchorDate(localDateISO: string): Date {
 	const [y, m, d] = parseISODateParts(localDateISO);
@@ -185,7 +174,6 @@ export function evaluateScheduledRulesForUser(
 	const events: UnifiedNotificationParams[] = [];
 	const { userId, preferences, localDateISO, localHour } = candidate;
 	const coversLocalToday = doesActivePeriodCoverDate(activePeriod, localDateISO);
-	const effectivePayDay = coversLocalToday ? activePeriod.payDay : candidate.payDay;
 
 	// Rule 1: Daily expense reminder at user's chosen hour when no expenses were recorded today
 	if (isDailyReminderDue(localHour, preferences) && !hasExpenseToday) {
@@ -201,25 +189,46 @@ export function evaluateScheduledRulesForUser(
 		});
 	}
 
-	const cycle = calculateCurrentPeriodDates(toPeriodAnchorDate(localDateISO), effectivePayDay);
+	// Resolve effective cycle boundaries using the exact same Lazy Bridge Extension rules as ensureActivePeriod
+	let cycleStartDate: string;
+	let cycleEndDate: string;
+
+	if (activePeriod) {
+		const transition = resolvePeriodTransition(activePeriod, candidate.payDay, localDateISO);
+		if (transition.action === 'keep') {
+			const preview = previewPayDayTransition(activePeriod, candidate.payDay);
+			cycleStartDate = activePeriod.startDate;
+			cycleEndDate = preview.effectiveEndDate;
+		} else if (transition.action === 'extend') {
+			cycleStartDate = activePeriod.startDate;
+			cycleEndDate = transition.newEndDate;
+		} else {
+			cycleStartDate = transition.startDate;
+			cycleEndDate = transition.endDate;
+		}
+	} else {
+		const fallbackCycle = calculateCurrentPeriodDatesFromISO(localDateISO, candidate.payDay);
+		cycleStartDate = fallbackCycle.startDate;
+		cycleEndDate = fallbackCycle.endDate;
+	}
 
 	// Rule 2: Dynamic daily reminders on days 1..7 of cycle when Monthly Income is unconfirmed
 	if (preferences.paydayReminder && localHour === PAYDAY_TRIGGER_HOUR) {
-		const dayCount = diffDaysISO(localDateISO, cycle.startDate) + 1;
+		const dayCount = diffDaysISO(localDateISO, cycleStartDate) + 1;
 		const isCycleConfirmed = Boolean(
 			activePeriod &&
 			activePeriod.incomeConfirmedAt !== null &&
-			activePeriod.startDate >= cycle.startDate
+			activePeriod.startDate >= cycleStartDate
 		);
 
 		if (dayCount >= 1 && dayCount <= 7 && !isCycleConfirmed) {
 			events.push({
 				userId,
-				eventKey: `payday:${cycle.startDate}:day${dayCount}`,
+				eventKey: `payday:${cycleStartDate}:day${dayCount}`,
 				type: 'payday_confirm',
-				data: { dayCount, cycleStartDate: cycle.startDate },
+				data: { dayCount, cycleStartDate },
 				actionUrl: '/dashboard',
-				tag: `payday_${cycle.startDate}`,
+				tag: `payday_${cycleStartDate}`,
 				urgency: 'normal',
 				preferences
 			});
@@ -228,8 +237,8 @@ export function evaluateScheduledRulesForUser(
 
 	// Rule 3: Two-stage lock warning before H-1 cutoff (H-2 at 18:00 + H-1 at 09:00)
 	if (preferences.hMinusLockReminder) {
-		const effectiveStartDate = coversLocalToday ? activePeriod.startDate : cycle.startDate;
-		const effectiveEndDate = coversLocalToday ? activePeriod.endDate : cycle.endDate;
+		const effectiveStartDate = coversLocalToday ? activePeriod.startDate : cycleStartDate;
+		const effectiveEndDate = cycleEndDate;
 		const hMinusTwoISO = addDaysISO(effectiveEndDate, -1);
 
 		if (localHour === LOCK_H2_TRIGGER_HOUR && localDateISO === hMinusTwoISO) {

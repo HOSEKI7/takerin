@@ -2,9 +2,11 @@ import type { Locale } from '#lib/i18n/index.js';
 import { translateNotificationKey } from '#lib/notifications/format.js';
 import type { BudgetAlertThresholdOption } from '#lib/notifications/types.js';
 
+import { DEFAULT_TIMEZONE, isValidIanaTimeZone } from './period.js';
+
 export const VALID_BUDGET_THRESHOLDS: readonly BudgetAlertThresholdOption[] = [0, 75, 80, 90];
 
-export const DEFAULT_TIMEZONE = 'Asia/Jakarta';
+export { DEFAULT_TIMEZONE, isValidIanaTimeZone };
 
 export interface ValidatedPushSubscribeInput {
 	endpoint: string;
@@ -51,22 +53,6 @@ function isValidKeyToken(value: unknown): value is string {
 	if (typeof value !== 'string') return false;
 	const trimmed = value.trim();
 	return trimmed.length >= 16 && trimmed.length <= 512 && /^[A-Za-z0-9\-_=+/.]+$/.test(trimmed);
-}
-
-/**
- * Checks whether a string is a valid IANA time zone identifier.
- */
-export function isValidIanaTimeZone(timeZone: unknown): timeZone is string {
-	if (typeof timeZone !== 'string') return false;
-	const trimmed = timeZone.trim();
-	if (!trimmed || trimmed.length > 64) return false;
-
-	try {
-		new Intl.DateTimeFormat(undefined, { timeZone: trimmed });
-		return true;
-	} catch {
-		return false;
-	}
 }
 
 /**

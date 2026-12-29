@@ -74,6 +74,36 @@ describe('Settings Validation & Formatting (Seam 1)', () => {
 			expect(validatePayDate('invalid', 25, activePeriodEndDate, today).valid).toBe(false);
 			expect(validatePayDate(15.5, 25, activePeriodEndDate, today).valid).toBe(false);
 		});
+
+		it('allows unchanged payDay even when locked and returns bilingual errors for changes', () => {
+			const today = new Date('2026-10-24'); // H-1 locked
+			const unchangedRes = validatePayDate(25, 25, activePeriodEndDate, today, {
+				locale: 'en',
+				isInTransition: true
+			});
+			expect(unchangedRes).toEqual({ valid: true, payDay: 25, unchanged: true });
+
+			const transitionRes = validatePayDate(1, 25, '2026-10-31', today, {
+				locale: 'en',
+				isInTransition: true
+			});
+			expect(transitionRes.valid).toBe(false);
+			expect(transitionRes.error).toMatch(/transition extension/i);
+
+			const wibCutoffInstant = new Date('2026-10-23T17:30:00.000Z'); // 2026-10-24 00:30 WIB
+			expect(
+				validatePayDate(1, 25, activePeriodEndDate, wibCutoffInstant, {
+					timeZone: 'Asia/Jakarta',
+					locale: 'en'
+				}).valid
+			).toBe(false);
+			expect(
+				validatePayDate(1, 25, activePeriodEndDate, wibCutoffInstant, {
+					timeZone: 'UTC',
+					locale: 'en'
+				}).valid
+			).toBe(true);
+		});
 	});
 
 	describe('validateLanguage', () => {

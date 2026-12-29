@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `monthly_period_single_active_uidx` ON `monthly_period` (`user_id`) WHERE "monthly_period"."status" = 'active';

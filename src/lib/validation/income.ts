@@ -1,4 +1,4 @@
-import { formatDateISO } from './onboarding.js';
+import { formatDateISOInTimeZone } from './period.js';
 
 export interface IncomeSourceInput {
 	id?: string;
@@ -24,7 +24,8 @@ export function validateIncomeEditable(
 	activePeriodEndDate: string | null | undefined,
 	periodStatus: string | null | undefined,
 	today: Date = new Date(),
-	locale: 'id' | 'en' = 'id'
+	locale: 'id' | 'en' = 'id',
+	timeZone?: string | null
 ): IncomeEditableResult {
 	if (!periodStatus || !activePeriodEndDate) {
 		return {
@@ -48,7 +49,7 @@ export function validateIncomeEditable(
 		};
 	}
 
-	const todayISO = formatDateISO(today);
+	const todayISO = formatDateISOInTimeZone(today, timeZone);
 
 	// Option A - Strict H-1 cutoff: today must be strictly before activePeriodEndDate
 	if (todayISO >= activePeriodEndDate) {

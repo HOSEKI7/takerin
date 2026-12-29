@@ -99,6 +99,13 @@
       "when": 1798352431746,
       "tag": "0013_optimize_composite_and_auth_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798560056908,
+      "tag": "0014_single_active_period_index",
+      "breakpoints": true
     }
   ]
 }

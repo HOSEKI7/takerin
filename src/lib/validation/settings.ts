@@ -1,4 +1,4 @@
-import { formatDateISO } from './onboarding.js';
+import { formatDateISOInTimeZone } from './period.js';
 
 export interface CsvExpenseItem {
 	date: string;
@@ -36,37 +36,66 @@ export function validateDisplayName(name: unknown): {
 	return { valid: true, name: trimmed };
 }
 
+export interface ValidatePayDateOptions {
+	timeZone?: string | null;
+	locale?: 'id' | 'en';
+	isInTransition?: boolean;
+	lockEndDate?: string;
+}
+
 /**
  * Validates Pay Date update:
  * - Must be an integer between 1 and 31.
+ * - Unchanged payDay is always accepted so unrelated preferences (language/theme) can be saved.
  * - Timing validation (Option A - Strict):
- *   Hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya.
- *   activePeriodEndDate is exactly H-1 (1 day before next active pay day).
- *   Therefore, today must be strictly before activePeriodEndDate (todayISO < activePeriodEndDate).
+ *   Hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya,
+ *   dan tidak boleh diubah lagi ketika periode sedang dalam masa perpanjangan transisi.
  */
 export function validatePayDate(
 	newPayDay: unknown,
 	currentPayDay: number,
 	activePeriodEndDate: string,
-	today: Date = new Date()
-): { valid: boolean; payDay?: number; error?: string } {
+	today: Date = new Date(),
+	options: ValidatePayDateOptions = {}
+): { valid: boolean; payDay?: number; unchanged?: boolean; error?: string } {
+	const locale = options.locale === 'en' ? 'en' : 'id';
 	const parsed = typeof newPayDay === 'number' ? newPayDay : parseInt(String(newPayDay), 10);
 
 	if (Number.isNaN(parsed) || !Number.isInteger(parsed) || parsed < 1 || parsed > 31) {
 		return {
 			valid: false,
-			error: 'Tanggal Gajian harus berupa angka antara 1 sampai 31.'
+			error:
+				locale === 'en'
+					? 'Pay Date must be a whole number between 1 and 31.'
+					: 'Tanggal Gajian harus berupa angka antara 1 sampai 31.'
 		};
 	}
 
-	const todayISO = formatDateISO(today);
+	if (parsed === currentPayDay) {
+		return { valid: true, payDay: parsed, unchanged: true };
+	}
 
-	// Option A: today must be strictly before activePeriodEndDate (H-2 or earlier)
-	if (activePeriodEndDate && todayISO >= activePeriodEndDate) {
+	if (options.isInTransition) {
 		return {
 			valid: false,
 			error:
-				'Tanggal Gajian hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya.'
+				locale === 'en'
+					? 'Pay Date cannot be changed while a transition extension is active until the new Monthly Period begins.'
+					: 'Tanggal Gajian tidak dapat diubah selama masa transisi hingga Periode Bulan baru dimulai.'
+		};
+	}
+
+	const todayISO = formatDateISOInTimeZone(today, options.timeZone);
+	const cutoffDate = options.lockEndDate || activePeriodEndDate;
+
+	// Option A: today must be strictly before cutoffDate (H-2 or earlier)
+	if (cutoffDate && todayISO >= cutoffDate) {
+		return {
+			valid: false,
+			error:
+				locale === 'en'
+					? 'Pay Date can only be changed before 1 day prior to the next active Pay Date.'
+					: 'Tanggal Gajian hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya.'
 		};
 	}
 

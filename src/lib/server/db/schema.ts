@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const healthCheck = sqliteTable('health_check', {
@@ -149,7 +150,10 @@ export const monthlyPeriod = sqliteTable(
 			table.status,
 			table.startDate,
 			table.createdAt
-		)
+		),
+		uniqueIndex('monthly_period_single_active_uidx')
+			.on(table.userId)
+			.where(sql`${table.status} = 'active'`)
 	]
 );
 

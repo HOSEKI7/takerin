@@ -9,7 +9,7 @@ Satu siklus budget yang dimulai dari Tanggal Gajian user hingga satu hari sebelu
 _Avoid_: Bulan kalender, billing cycle
 
 **Tanggal Gajian (Pay Date)**:
-Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah, tapi hanya sebelum 1 hari sebelum Tanggal Gajian aktif — perubahan berlaku mulai Periode berikutnya.
+Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah, tapi hanya sebelum 1 hari sebelum Tanggal Gajian aktif — perubahan berlaku mulai Periode Bulan berikutnya, dengan memperpanjang Periode Bulan berjalan hingga H-1 Tanggal Gajian baru tanpa tumpang tindih maupun siklus mini. Lihat: `docs/adr/0016-pay-date-change-bridge-extension-and-timezone-consistency.md`.
 _Avoid_: Start date, cycle date
 
 **Sumber Pemasukan (Income Source)**:

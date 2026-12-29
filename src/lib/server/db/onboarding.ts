@@ -163,6 +163,7 @@ export interface CompleteOnboardingInput {
 	language?: string;
 	theme?: string;
 	now?: Date;
+	timeZone?: string;
 }
 
 /**
@@ -224,7 +225,7 @@ export async function completeOnboarding(
 
 	// 3. Compute period dates and total income
 	const totalIncome = calculateTotalIncome(data.incomeSources);
-	const { startDate, endDate } = calculatePeriodDates(now, data.payDay);
+	const { startDate, endDate } = calculatePeriodDates(now, data.payDay, data.timeZone);
 	const periodId = crypto.randomUUID();
 
 	// 4. Prepare atomic batch statements

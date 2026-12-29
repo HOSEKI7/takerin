@@ -132,6 +132,56 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 			});
 			expect((result as { success?: boolean })?.success).toBe(true);
 		});
+
+		it('allows saving language and theme when unchanged payDay is submitted during locked period', async () => {
+			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
+				user: mockUser,
+				settings: { payDay: 25, language: 'id', theme: 'light' },
+				activePeriod: { id: 'p1', startDate: '2026-09-20', endDate: '2026-10-20', payDay: 25 }
+			});
+
+			const spy = vi.spyOn(settingsDb, 'updateUserSettings').mockResolvedValueOnce();
+			const formData = new FormData();
+			formData.set('payDay', '25'); // unchanged
+			formData.set('language', 'en');
+			formData.set('theme', 'dark');
+
+			const result = await actions.updateSettings({
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: mockUser },
+				platform: { env: { DB: {} as unknown as D1Database } },
+				cookies: { set: vi.fn(), get: vi.fn().mockReturnValue('en') }
+			} as unknown as Parameters<typeof actions.updateSettings>[0]);
+
+			expect(spy).toHaveBeenCalledWith(expect.anything(), mockUserId, {
+				language: 'en',
+				theme: 'dark'
+			});
+			expect((result as { success?: boolean })?.success).toBe(true);
+		});
+
+		it('rejects changing payDay when period is in extended bridge transition', async () => {
+			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
+				user: mockUser,
+				settings: { payDay: 1, language: 'id', theme: 'light' },
+				activePeriod: { id: 'p1', startDate: '2026-11-28', endDate: '2026-12-31', payDay: 28 }
+			});
+
+			const formData = new FormData();
+			formData.set('payDay', '28');
+
+			const result = await actions.updateSettings({
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: mockUser },
+				platform: { env: { DB: {} as unknown as D1Database } },
+				cookies: { set: vi.fn(), get: vi.fn().mockReturnValue('en') }
+			} as unknown as Parameters<typeof actions.updateSettings>[0]);
+
+			expect(result?.status).toBe(400);
+			expect((result?.data as { settingsError?: string })?.settingsError).toMatch(
+				/transition extension|next active Pay Date/i
+			);
+		});
 	});
 
 	describe('actions.deleteAccount', () => {
@@ -170,7 +220,9 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 
 			expect(spy).toHaveBeenCalledWith(expect.anything(), mockUserId, mockUser.email);
 			expect(deleteCookieSpy).toHaveBeenCalledWith('better-auth.session_token', { path: '/' });
-			expect(deleteCookieSpy).toHaveBeenCalledWith('__Secure-better-auth.session_token', { path: '/' });
+			expect(deleteCookieSpy).toHaveBeenCalledWith('__Secure-better-auth.session_token', {
+				path: '/'
+			});
 		});
 
 		it('deletes user data and redirects to /?deleted=true when confirmation text matches EN phrase', async () => {
@@ -207,7 +259,10 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 			} as unknown as Parameters<typeof actions.deleteAccount>[0]);
 
 			expect(result?.status).toBe(500);
-			expect(result?.data).toHaveProperty('deleteError', 'Gagal menghapus akun. Silakan coba beberapa saat lagi.');
+			expect(result?.data).toHaveProperty(
+				'deleteError',
+				'Gagal menghapus akun. Silakan coba beberapa saat lagi.'
+			);
 		});
 	});
 

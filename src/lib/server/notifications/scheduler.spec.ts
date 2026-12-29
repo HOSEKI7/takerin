@@ -886,5 +886,101 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 			expect(page2.nextCursor).toBeNull();
 			expect(mockFetch).toHaveBeenCalledTimes(2);
 		});
+
+		it('shifts H-2/H-1 warnings to Dec 30/31 and fires payday_confirm day 1 on Jan 1 for 28 -> 1 transition', async () => {
+			const basePrefs = {
+				pushEnabled: false,
+				dailyExpenseReminder: false,
+				dailyReminderHour: 20,
+				paydayReminder: true,
+				hMinusLockReminder: true,
+				budgetAlertThreshold: 80 as const,
+				savingsMilestoneEnabled: false,
+				blogUpdatesEnabled: false,
+				timezone: 'Asia/Jakarta'
+			};
+			const activePeriod = {
+				startDate: '2026-11-28',
+				endDate: '2026-12-27',
+				payDay: 28,
+				incomeConfirmedAt: new Date('2026-12-18T03:58:20.000Z')
+			};
+
+			// Dec 26 18:00 & Dec 27 09:00 must NOT fire premature lock warnings because target payDay is 1 (extends to Dec 31)
+			expect(
+				evaluateScheduledRulesForUser(
+					{
+						userId: 'u-tr',
+						payDay: 1,
+						preferences: basePrefs,
+						localDateISO: '2026-12-26',
+						localHour: 18
+					},
+					activePeriod,
+					false
+				)
+			).toEqual([]);
+			expect(
+				evaluateScheduledRulesForUser(
+					{
+						userId: 'u-tr',
+						payDay: 1,
+						preferences: basePrefs,
+						localDateISO: '2026-12-27',
+						localHour: 9
+					},
+					activePeriod,
+					false
+				)
+			).toEqual([]);
+
+			// Dec 30 18:00 fires H-2 lock pointing to Dec 31
+			const dec30Events = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-tr',
+					payDay: 1,
+					preferences: basePrefs,
+					localDateISO: '2026-12-30',
+					localHour: 18
+				},
+				activePeriod,
+				false
+			);
+			expect(dec30Events.map((e) => [e.type, e.data.lockDate])).toEqual([
+				['h_minus_two_lock', '2026-12-31']
+			]);
+
+			// Dec 31 09:00 fires H-1 lock pointing to Dec 31
+			const dec31Events = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-tr',
+					payDay: 1,
+					preferences: basePrefs,
+					localDateISO: '2026-12-31',
+					localHour: 9
+				},
+				activePeriod,
+				false
+			);
+			expect(dec31Events.map((e) => [e.type, e.data.endDate])).toEqual([
+				['h_minus_one_lock', '2026-12-31']
+			]);
+
+			// Jan 1, 2027 09:00 fires payday_confirm day 1 even before user opens the app
+			const jan1Events = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-tr',
+					payDay: 1,
+					preferences: basePrefs,
+					localDateISO: '2027-01-01',
+					localHour: 9
+				},
+				activePeriod,
+				false
+			);
+			expect(jan1Events.map((e) => [e.type, e.eventKey, e.data.dayCount])).toEqual([
+				['payday_confirm', 'payday:2027-01-01:day1', 1]
+			]);
+		});
 	});
 });
