@@ -1,5 +1,9 @@
 import { redirect, fail, type RequestEvent } from '@sveltejs/kit';
-import { confirmPeriodIncome, ensureActivePeriod } from '#lib/server/db/period.js';
+import {
+	confirmPeriodIncome,
+	ensureActivePeriod,
+	switchToNoIncomeMode
+} from '#lib/server/db/period.js';
 import { validateIncomeSources, type IncomeSourceInput } from '#lib/validation/onboarding.js';
 
 /**
@@ -45,6 +49,45 @@ export async function confirmIncomeAction(event: RequestEvent) {
 	}
 
 	const formData = await request.formData();
+	const mode = formData.get('mode');
+
+	if (mode === 'no_income') {
+		try {
+			const switchResult = await switchToNoIncomeMode(d1, locals.user.id, activePeriod.id, {
+				locale
+			});
+
+			if (!locals.activePeriod && activePeriod) {
+				locals.activePeriod = activePeriod;
+			}
+			if (locals.activePeriod) {
+				locals.activePeriod.incomeMode = 'no_income';
+				locals.activePeriod.totalIncome = 0;
+				locals.activePeriod.payDay = 1;
+				locals.activePeriod.startDate = switchResult.startDate;
+				locals.activePeriod.endDate = switchResult.endDate;
+				locals.activePeriod.incomeConfirmedAt = new Date();
+				locals.activePeriod.payDateConfirmedFor = null;
+				locals.activePeriod.nextPayDateOverride = null;
+			}
+
+			return {
+				success: true,
+				switchedToNoIncome: true,
+				startDate: switchResult.startDate,
+				endDate: switchResult.endDate
+			};
+		} catch (err) {
+			const message =
+				err instanceof Error
+					? err.message
+					: locale === 'en'
+						? 'Failed to switch to No-Income Mode.'
+						: 'Gagal beralih ke Mode Tanpa Pemasukan.';
+			return fail(400, { error: message });
+		}
+	}
+
 	const rawSources = formData.get('incomeSources');
 
 	if (typeof rawSources !== 'string' || !rawSources.trim()) {

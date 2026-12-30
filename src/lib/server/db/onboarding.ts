@@ -7,6 +7,11 @@ import {
 	calculateTotalIncome,
 	type CategoryInput
 } from '#lib/validation/onboarding.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 import { addDaysISO } from '#lib/validation/period.js';
 
 export interface SaveOnboardingInput {
@@ -156,6 +161,7 @@ export interface CategoryTemplateRecord {
 
 export interface CompleteOnboardingInput {
 	payDay: number;
+	incomeMode?: IncomeMode;
 	incomeSources: Array<{
 		name: string;
 		amount: number;
@@ -203,10 +209,10 @@ export async function getCategoryTemplates(d1: D1Database): Promise<CategoryTemp
 
 /**
  * Completes the full onboarding flow:
- * 1. Saves user_settings (payDay, language, theme)
- * 2. Saves income_sources
- * 3. Creates the first active monthly_period (start_date = today, end_date = 1 day before next pay date)
- * 4. Creates active categories linked to the monthly_period
+ * 1. Saves user_settings (payDay, incomeMode, language, theme)
+ * 2. Saves income_sources (omitted in no_income mode)
+ * 3. Creates the first active monthly_period (auto-confirmed in both modes; resets on day 1 for no_income)
+ * 4. Creates active categories linked to the monthly_period (percentage = 0 for no_income)
  * 5. Sets user.onboardingCompleted = true
  */
 export async function completeOnboarding(
@@ -216,6 +222,9 @@ export async function completeOnboarding(
 ) {
 	const db = getDb(d1);
 	const now = data.now ?? new Date();
+	const incomeMode = normalizeIncomeMode(data.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
+	const effectivePayDay = noIncome ? 1 : data.payDay;
 
 	// 1. Upsert user_settings
 	const existingSettings = await db
@@ -225,8 +234,8 @@ export async function completeOnboarding(
 		.limit(1);
 
 	// 3. Compute period dates and total income
-	const totalIncome = calculateTotalIncome(data.incomeSources);
-	const { startDate, endDate } = calculatePeriodDates(now, data.payDay, data.timeZone);
+	const totalIncome = noIncome ? 0 : calculateTotalIncome(data.incomeSources);
+	const { startDate, endDate } = calculatePeriodDates(now, effectivePayDay, data.timeZone);
 	const periodId = crypto.randomUUID();
 
 	// 4. Prepare atomic batch statements
@@ -238,7 +247,8 @@ export async function completeOnboarding(
 			db
 				.update(schema.userSettings)
 				.set({
-					payDay: data.payDay,
+					payDay: effectivePayDay,
+					incomeMode,
 					updatedAt: now
 				})
 				.where(eq(schema.userSettings.userId, userId))
@@ -248,7 +258,8 @@ export async function completeOnboarding(
 			db.insert(schema.userSettings).values({
 				id: crypto.randomUUID(),
 				userId,
-				payDay: data.payDay,
+				payDay: effectivePayDay,
+				incomeMode,
 				language: data.language ?? 'id',
 				theme: data.theme ?? 'light',
 				createdAt: now,
@@ -267,17 +278,18 @@ export async function completeOnboarding(
 			userId,
 			startDate,
 			endDate,
-			payDay: data.payDay,
+			payDay: effectivePayDay,
 			totalIncome,
+			incomeMode,
 			status: 'active',
 			incomeConfirmedAt: now,
-			payDateConfirmedFor: addDaysISO(endDate, 1),
+			payDateConfirmedFor: noIncome ? null : addDaysISO(endDate, 1),
 			nextPayDateOverride: null,
 			createdAt: now
 		})
 	);
 
-	if (data.incomeSources.length > 0) {
+	if (!noIncome && data.incomeSources.length > 0) {
 		const newSources = data.incomeSources.map((source) => ({
 			id: crypto.randomUUID(),
 			userId,
@@ -296,8 +308,8 @@ export async function completeOnboarding(
 			userId,
 			periodId,
 			name: c.name.trim(),
-			percentage: Number(c.percentage),
-			isSavings: Boolean(c.isSavings ?? c.is_savings ?? false),
+			percentage: noIncome ? 0 : Number(c.percentage),
+			isSavings: noIncome ? false : Boolean(c.isSavings ?? c.is_savings ?? false),
 			status: 'active',
 			createdAt: now,
 			updatedAt: now
@@ -318,5 +330,5 @@ export async function completeOnboarding(
 	await db.batch(batchStatements as [(typeof batchStatements)[0], ...typeof batchStatements]);
 	invalidateActivePeriodCache(userId);
 
-	return { success: true, periodId };
+	return { success: true, periodId, incomeMode };
 }

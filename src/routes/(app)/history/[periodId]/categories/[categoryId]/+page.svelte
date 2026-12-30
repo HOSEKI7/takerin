@@ -23,6 +23,7 @@
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
+	const isNoIncome = $derived(data.period.incomeMode === 'no_income');
 
 	const INITIAL_EXPENSES_LIMIT = 50;
 
@@ -156,7 +157,7 @@
 					<h1 class="text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
 						{data.category.name}
 					</h1>
-					{#if data.category.isSavings}
+					{#if !isNoIncome && data.category.isSavings}
 						<span
 							class="flex items-center gap-1 rounded-full bg-lime-voltage/20 px-2.5 py-0.5 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
 						>
@@ -173,7 +174,9 @@
 					{/if}
 				</div>
 				<p class="mt-1 text-sm text-slate dark:text-pebble">
-					{t('history.categoryDetailSubtitle')}
+					{isNoIncome
+						? t('history.noIncomeCategoryDetailSubtitle')
+						: t('history.categoryDetailSubtitle')}
 				</p>
 				<p class="mt-0.5 text-xs text-slate/80 dark:text-pebble/80">
 					{formatDate(data.period.startDate, getLocale())} – {formatDate(
@@ -188,84 +191,109 @@
 	<!-- Category Summary Card -->
 	<div class="mb-8">
 		<Card class="p-5 sm:p-6">
-			<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-				<div class="flex items-center gap-3.5">
-					<div
-						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {data.category
-							.isSavings
-							? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
-							: 'bg-linen-mist/80 text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
-					>
-						{#if data.category.isSavings}
-							<HugeiconsIcon icon={PiggyBankIcon} class="h-6 w-6" />
-						{:else}
-							<HugeiconsIcon icon={Coins01Icon} class="h-6 w-6" />
-						{/if}
-					</div>
-					<div>
-						<p class="text-xs font-semibold text-slate dark:text-pebble">
-							{t('dashboard.allocationLabel', {
-								amount: formatRupiah(data.category.allocation),
-								percent: data.category.percentage
-							})}
-						</p>
-						<p class="text-xl font-extrabold text-obsidian sm:text-2xl dark:text-paper">
-							{formatRupiah(data.category.allocation)}
-						</p>
-					</div>
-				</div>
-
-				<div class="flex items-center gap-6 border-t border-fog pt-3 sm:border-0 sm:pt-0">
-					<div>
-						<p class="text-xs font-semibold text-slate dark:text-pebble">
-							{t('dashboard.totalSpent')}
-						</p>
-						<p class="text-base font-bold text-obsidian dark:text-paper">
-							{formatRupiah(data.category.spent)}
-							<span class="text-xs font-semibold text-slate dark:text-pebble">
-								({data.category.spentPercentage}%)
-							</span>
-						</p>
-					</div>
-					<div class="text-right">
-						<p class="text-xs font-semibold text-slate dark:text-pebble">
-							{t('dashboard.balanceRemaining')}
-						</p>
-						<p
-							class={`text-base font-bold ${
-								data.category.balance >= 0
-									? 'text-forest-ink dark:text-lime-voltage'
-									: 'text-alarm-red'
-							}`}
+			{#if isNoIncome}
+				<div class="flex items-center justify-between gap-4">
+					<div class="flex items-center gap-3.5">
+						<div
+							class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linen-mist/80 text-forest-ink dark:bg-dark-surface dark:text-lime-voltage"
 						>
-							{formatRupiah(data.category.balance)}
-						</p>
+							<HugeiconsIcon icon={Coins01Icon} class="h-6 w-6" />
+						</div>
+						<div>
+							<p class="text-xs font-semibold text-slate dark:text-pebble">
+								{t('dashboard.noIncomeCategorySpentLabel')}
+							</p>
+							<p class="text-xl font-extrabold text-forest-ink sm:text-2xl dark:text-lime-voltage">
+								{formatRupiah(data.category.spent)}
+							</p>
+						</div>
+					</div>
+					<span
+						class="rounded-full bg-linen-mist px-2.5 py-0.5 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+					>
+						{t('incomeMode.badgeNoIncome')}
+					</span>
+				</div>
+			{:else}
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+					<div class="flex items-center gap-3.5">
+						<div
+							class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {data.category
+								.isSavings
+								? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
+								: 'bg-linen-mist/80 text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
+						>
+							{#if data.category.isSavings}
+								<HugeiconsIcon icon={PiggyBankIcon} class="h-6 w-6" />
+							{:else}
+								<HugeiconsIcon icon={Coins01Icon} class="h-6 w-6" />
+							{/if}
+						</div>
+						<div>
+							<p class="text-xs font-semibold text-slate dark:text-pebble">
+								{t('dashboard.allocationLabel', {
+									amount: formatRupiah(data.category.allocation),
+									percent: data.category.percentage
+								})}
+							</p>
+							<p class="text-xl font-extrabold text-obsidian sm:text-2xl dark:text-paper">
+								{formatRupiah(data.category.allocation)}
+							</p>
+						</div>
+					</div>
+
+					<div class="flex items-center gap-6 border-t border-fog pt-3 sm:border-0 sm:pt-0">
+						<div>
+							<p class="text-xs font-semibold text-slate dark:text-pebble">
+								{t('dashboard.totalSpent')}
+							</p>
+							<p class="text-base font-bold text-obsidian dark:text-paper">
+								{formatRupiah(data.category.spent)}
+								<span class="text-xs font-semibold text-slate dark:text-pebble">
+									({data.category.spentPercentage}%)
+								</span>
+							</p>
+						</div>
+						<div class="text-right">
+							<p class="text-xs font-semibold text-slate dark:text-pebble">
+								{t('dashboard.balanceRemaining')}
+							</p>
+							<p
+								class={`text-base font-bold ${
+									data.category.balance >= 0
+										? 'text-forest-ink dark:text-lime-voltage'
+										: 'text-alarm-red'
+								}`}
+							>
+								{formatRupiah(data.category.balance)}
+							</p>
+						</div>
 					</div>
 				</div>
-			</div>
 
-			<div class="mt-5">
-				<div class="mb-1.5 flex justify-between text-xs font-semibold">
-					<span class="text-slate dark:text-pebble">
-						{t('dashboard.spentLabel', { amount: formatRupiah(data.category.spent) })}
-					</span>
-					<span
-						class={data.category.spentPercentage > 100
-							? 'font-bold text-alarm-red'
-							: 'text-slate dark:text-pebble'}
-					>
-						{data.category.spentPercentage}%
-					</span>
+				<div class="mt-5">
+					<div class="mb-1.5 flex justify-between text-xs font-semibold">
+						<span class="text-slate dark:text-pebble">
+							{t('dashboard.spentLabel', { amount: formatRupiah(data.category.spent) })}
+						</span>
+						<span
+							class={data.category.spentPercentage > 100
+								? 'font-bold text-alarm-red'
+								: 'text-slate dark:text-pebble'}
+						>
+							{data.category.spentPercentage}%
+						</span>
+					</div>
+					<ProgressBar
+						value={Math.min(100, data.category.spentPercentage)}
+						color={data.category.spentPercentage > 100
+							? 'alarm'
+							: data.category.isSavings
+								? 'spruce'
+								: 'forest'}
+					/>
 				</div>
-				<ProgressBar
-					value={Math.min(100, data.category.spentPercentage)}
-					color={data.category.spentPercentage > 100
-						? 'alarm'
-						: data.category.isSavings
-							? 'spruce'
-							: 'forest'}
-				/>
-			</div>
+			{/if}
 		</Card>
 	</div>
 
@@ -345,11 +373,12 @@
 						<!-- Left: Details -->
 						<div class="flex items-start gap-3.5">
 							<div
-								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {expense.isSavings
+								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {!isNoIncome &&
+								expense.isSavings
 									? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
 									: 'bg-linen-mist/80 text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
 							>
-								{#if expense.isSavings}
+								{#if !isNoIncome && expense.isSavings}
 									<HugeiconsIcon icon={PiggyBankIcon} class="h-5 w-5" />
 								{:else}
 									<HugeiconsIcon icon={Coins01Icon} class="h-5 w-5" />
@@ -366,7 +395,7 @@
 									>
 										{expense.categoryName}
 									</span>
-									{#if expense.isSavings}
+									{#if !isNoIncome && expense.isSavings}
 										<span
 											class="rounded-full bg-spruce/10 px-2 py-0.5 text-[10px] font-bold text-spruce dark:bg-spruce/30 dark:text-lime-voltage"
 										>

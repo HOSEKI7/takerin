@@ -18,7 +18,10 @@
 	let isLoggingOut = $state(false);
 	let isSidebarCollapsed = $state(false);
 
-	const showIncomeGate = $derived(Boolean(data.activePeriod && data.incomeConfirmedAt === null));
+	const isNoIncome = $derived(data.activePeriod?.incomeMode === 'no_income');
+	const showIncomeGate = $derived(
+		Boolean(data.activePeriod && !isNoIncome && data.incomeConfirmedAt === null)
+	);
 
 	// Feedback auto-trigger gate & user-scoped session deferral (Issue #55)
 	const feedbackStorageKey = $derived('takerin_feedback_deferred_' + (data.user?.id || 'default'));
@@ -29,7 +32,9 @@
 		isExpenseFormRoute || page.url.pathname.startsWith('/settings')
 	);
 	const showPayDateGate = $derived(
-		Boolean(!showIncomeGate && !isPayDateExcludedRoute && data.payDateGate?.shouldPrompt)
+		Boolean(
+			!showIncomeGate && !isPayDateExcludedRoute && !isNoIncome && data.payDateGate?.shouldPrompt
+		)
 	);
 	const isBlockingGateActive = $derived(showIncomeGate || showPayDateGate);
 	const hasReviewPromptParam = $derived(page.url.searchParams.get('reviewPrompt') === 'true');

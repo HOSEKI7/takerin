@@ -6,6 +6,11 @@ import {
 	validateCategoryManagementInput,
 	type ManagedCategoryInput
 } from '#lib/validation/category.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 
 export interface CategoryManagementItem {
 	id: string;
@@ -25,6 +30,7 @@ export interface ManageCategoriesData {
 		endDate: string;
 		payDay: number;
 		totalIncome: number;
+		incomeMode: IncomeMode;
 		status: string;
 	} | null;
 	activeCategories: CategoryManagementItem[];
@@ -37,6 +43,7 @@ export interface UpdateCategoriesMidPeriodParams {
 	activeCategories: ManagedCategoryInput[];
 	freezeCategoryIds?: string[];
 	frozenCategoryRenames?: Array<{ id: string; name: string }>;
+	locale?: 'id' | 'en';
 }
 
 /**
@@ -89,16 +96,18 @@ export async function getManageCategoriesData(
 
 	const activeCategories: CategoryManagementItem[] = [];
 	const frozenCategories: CategoryManagementItem[] = [];
+	const incomeMode = normalizeIncomeMode(activePeriod.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
 
 	for (const cat of categories) {
-		const allocation = Math.round(activePeriod.totalIncome * (cat.percentage / 100));
+		const allocation = noIncome ? 0 : Math.round(activePeriod.totalIncome * (cat.percentage / 100));
 		const spent = spentByCat.get(cat.id) ?? 0;
-		const balance = allocation - spent;
+		const balance = noIncome ? 0 : allocation - spent;
 
 		const item: CategoryManagementItem = {
 			id: cat.id,
 			name: cat.name,
-			percentage: cat.percentage,
+			percentage: noIncome ? 0 : cat.percentage,
 			allocation,
 			spent,
 			balance,
@@ -119,7 +128,8 @@ export async function getManageCategoriesData(
 			startDate: activePeriod.startDate,
 			endDate: activePeriod.endDate,
 			payDay: activePeriod.payDay,
-			totalIncome: activePeriod.totalIncome,
+			totalIncome: noIncome ? 0 : activePeriod.totalIncome,
+			incomeMode,
 			status: activePeriod.status
 		},
 		activeCategories,
@@ -129,10 +139,11 @@ export async function getManageCategoriesData(
 
 /**
  * Updates categories mid-period atomically:
- * - Validates input (sum === 100%, valid names, valid percentages)
- * - Updates existing active categories
+ * - Reads authoritative incomeMode directly from D1 monthly_period row
+ * - Validates input (with_income: sum === 100%; no_income: non-empty names only, percentage = 0)
+ * - Updates existing active categories (preserving isSavings in DB during no_income mode)
  * - Inserts newly added active categories
- * - Freezes requested categories (sets status: 'frozen' and percentage: 0)
+ * - Freezes requested categories (status: 'frozen')
  */
 export async function updateCategoriesMidPeriod(
 	d1: D1Database,
@@ -141,13 +152,7 @@ export async function updateCategoriesMidPeriod(
 	const db = getDb(d1);
 	const now = new Date();
 
-	// 1. Validate active categories input
-	const validation = validateCategoryManagementInput(params.activeCategories);
-	if (!validation.success || !validation.data) {
-		throw new Error(validation.error || 'Validasi kategori gagal.');
-	}
-
-	// 2. Verify active monthly period belongs to user
+	// 1. Verify active monthly period belongs to user and get authoritative incomeMode
 	const periodRows = await db
 		.select()
 		.from(schema.monthlyPeriod)
@@ -160,8 +165,21 @@ export async function updateCategoriesMidPeriod(
 		)
 		.limit(1);
 
-	if (periodRows.length === 0) {
+	const activePeriod = periodRows[0];
+	if (!activePeriod) {
 		throw new Error('Periode Bulan tidak ditemukan atau tidak aktif.');
+	}
+
+	const incomeMode = normalizeIncomeMode(activePeriod.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
+
+	// 2. Validate active categories input against authoritative mode
+	const validation = validateCategoryManagementInput(params.activeCategories, {
+		mode: incomeMode,
+		locale: params.locale
+	});
+	if (!validation.success || !validation.data) {
+		throw new Error(validation.error || 'Validasi kategori gagal.');
 	}
 
 	// 3. Prepare atomic batch statements
@@ -213,20 +231,28 @@ export async function updateCategoriesMidPeriod(
 		}
 	}
 
-	// B. Update existing active categories or insert new active categories
+	// C. Update existing active categories or insert new active categories
 	for (const cat of validation.data) {
 		const isExisting = cat.id && !cat.id.startsWith('new-');
 		if (isExisting && cat.id) {
-			batchStatements.push(
-				db
-					.update(schema.category)
-					.set({
+			const updatePayload = noIncome
+				? {
+						name: cat.name,
+						percentage: 0,
+						status: 'active',
+						updatedAt: now
+					}
+				: {
 						name: cat.name,
 						percentage: cat.percentage,
 						isSavings: cat.isSavings,
 						status: 'active',
 						updatedAt: now
-					})
+					};
+			batchStatements.push(
+				db
+					.update(schema.category)
+					.set(updatePayload)
 					.where(
 						and(
 							eq(schema.category.id, cat.id),
@@ -243,8 +269,8 @@ export async function updateCategoriesMidPeriod(
 					userId: params.userId,
 					periodId: params.periodId,
 					name: cat.name,
-					percentage: cat.percentage,
-					isSavings: cat.isSavings,
+					percentage: noIncome ? 0 : cat.percentage,
+					isSavings: noIncome ? false : cat.isSavings,
 					status: 'active',
 					createdAt: now,
 					updatedAt: now

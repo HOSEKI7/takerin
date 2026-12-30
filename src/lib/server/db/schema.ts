@@ -89,6 +89,9 @@ export const twoFactor = sqliteTable(
 	(table) => [index('two_factor_user_id_idx').on(table.userId)]
 );
 
+export const INCOME_MODES = ['with_income', 'no_income'] as const;
+export type IncomeMode = (typeof INCOME_MODES)[number];
+
 export const userSettings = sqliteTable('user_settings', {
 	id: text('id').primaryKey(),
 	userId: text('user_id')
@@ -96,6 +99,7 @@ export const userSettings = sqliteTable('user_settings', {
 		.unique()
 		.references(() => user.id, { onDelete: 'cascade' }),
 	payDay: integer('pay_day').notNull(),
+	incomeMode: text('income_mode', { enum: INCOME_MODES }).notNull().default('with_income'),
 	language: text('language').notNull().default('id'),
 	theme: text('theme').notNull().default('light'),
 	createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
@@ -139,6 +143,7 @@ export const monthlyPeriod = sqliteTable(
 		endDate: text('end_date').notNull(),
 		payDay: integer('pay_day').notNull(),
 		totalIncome: integer('total_income').notNull(),
+		incomeMode: text('income_mode', { enum: INCOME_MODES }).notNull().default('with_income'),
 		status: text('status').notNull().default('active'),
 		aiSummary: text('ai_summary'),
 		incomeConfirmedAt: integer('income_confirmed_at', { mode: 'timestamp' }),

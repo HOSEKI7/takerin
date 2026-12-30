@@ -6,7 +6,9 @@ import {
 	ensureActivePeriod,
 	confirmPeriodIncome,
 	confirmOrDelayPayDate,
-	getPeriodIncomeSources
+	getPeriodIncomeSources,
+	switchToNoIncomeMode,
+	activateIncomeMode
 } from './period';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -901,6 +903,315 @@ describe('Period Lifecycle D1 Database Operations (Seam 2)', () => {
 			expect(jan5.period?.startDate).toBe('2027-01-05');
 			expect(jan5.period?.endDate).toBe('2027-02-04');
 			expect(jan5.period?.payDay).toBe(5);
+		});
+	});
+
+	describe('No-Income Mode Lifecycle & Bidirectional Transitions (ADR-0018)', () => {
+		it('silently rolls over no_income period on the 1st with incomeConfirmedAt stamped and no income_source cloned', async () => {
+			const decStart = new Date('2026-12-01T00:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-ni-roll',
+				userId: testUserId,
+				payDay: 1,
+				incomeMode: 'no_income',
+				language: 'id',
+				theme: 'light',
+				createdAt: decStart,
+				updatedAt: decStart
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-ni-dec',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 0,
+				incomeMode: 'no_income',
+				status: 'active',
+				incomeConfirmedAt: decStart,
+				createdAt: decStart
+			});
+			await db.insert(category).values({
+				id: 'cat-ni-food',
+				userId: testUserId,
+				periodId: 'p-ni-dec',
+				name: 'Makan & Minum',
+				percentage: 0,
+				isSavings: true,
+				status: 'active',
+				createdAt: decStart,
+				updatedAt: decStart
+			});
+
+			const jan1 = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2027-01-01T02:00:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(jan1.transitioned).toBe(true);
+			expect(jan1.period?.incomeMode).toBe('no_income');
+			expect(jan1.period?.payDay).toBe(1);
+			expect(jan1.period?.totalIncome).toBe(0);
+			expect(jan1.period?.startDate).toBe('2027-01-01');
+			expect(jan1.period?.endDate).toBe('2027-01-31');
+			expect(jan1.period?.incomeConfirmedAt).not.toBeNull();
+
+			const sources = await getPeriodIncomeSources(proxy.env.DB, testUserId, jan1.period!.id);
+			expect(sources).toHaveLength(0);
+
+			const clonedCats = await db
+				.select()
+				.from(category)
+				.where(eq(category.periodId, jan1.period!.id));
+			expect(clonedCats).toHaveLength(1);
+			expect(clonedCats[0].name).toBe('Makan & Minum');
+			expect(clonedCats[0].percentage).toBe(0);
+			expect(clonedCats[0].isSavings).toBe(true);
+		});
+
+		it('switches with_income -> no_income in place when 0 expenses exist', async () => {
+			const now = new Date('2026-12-15T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-sw-inplace',
+				userId: testUserId,
+				payDay: 25,
+				incomeMode: 'with_income',
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-sw-inplace',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-24',
+				payDay: 25,
+				totalIncome: 5000000,
+				incomeMode: 'with_income',
+				status: 'active',
+				incomeConfirmedAt: now,
+				createdAt: now
+			});
+			await db.insert(incomeSource).values({
+				id: 'src-sw-1',
+				userId: testUserId,
+				periodId: 'p-sw-inplace',
+				name: 'Gaji',
+				amount: 5000000,
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(category).values({
+				id: 'cat-sw-1',
+				userId: testUserId,
+				periodId: 'p-sw-inplace',
+				name: 'Tabungan',
+				percentage: 100,
+				isSavings: true,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			});
+
+			const res = await switchToNoIncomeMode(proxy.env.DB, testUserId, 'p-sw-inplace', {
+				now,
+				timeZone: 'Asia/Jakarta'
+			});
+
+			expect(res.convertedInPlace).toBe(true);
+			expect(res.newPeriodId).toBe('p-sw-inplace');
+			expect(res.startDate).toBe('2026-12-15');
+			expect(res.endDate).toBe('2026-12-31');
+
+			const allPeriods = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.userId, testUserId));
+			expect(allPeriods).toHaveLength(1);
+			expect(allPeriods[0].incomeMode).toBe('no_income');
+			expect(allPeriods[0].totalIncome).toBe(0);
+			expect(allPeriods[0].payDay).toBe(1);
+
+			const [catRow] = await db.select().from(category).where(eq(category.id, 'cat-sw-1'));
+			expect(catRow.percentage).toBe(0);
+			expect(catRow.isSavings).toBe(true);
+		});
+
+		it('closes old period without overlap when switching with_income -> no_income with >=1 expense', async () => {
+			const now = new Date('2026-12-15T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-sw-split',
+				userId: testUserId,
+				payDay: 25,
+				incomeMode: 'with_income',
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-sw-old',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-24',
+				payDay: 25,
+				totalIncome: 5000000,
+				incomeMode: 'with_income',
+				status: 'active',
+				incomeConfirmedAt: now,
+				createdAt: now
+			});
+			await db.insert(incomeSource).values({
+				id: 'src-sw-old',
+				userId: testUserId,
+				periodId: 'p-sw-old',
+				name: 'Gaji',
+				amount: 5000000,
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(category).values({
+				id: 'cat-sw-old',
+				userId: testUserId,
+				periodId: 'p-sw-old',
+				name: 'Kebutuhan',
+				percentage: 100,
+				isSavings: false,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(expense).values({
+				id: 'exp-sw-old',
+				userId: testUserId,
+				periodId: 'p-sw-old',
+				categoryId: 'cat-sw-old',
+				name: 'Makan Siang',
+				amount: 50000,
+				date: '2026-12-10',
+				createdAt: now,
+				updatedAt: now
+			});
+
+			const res = await switchToNoIncomeMode(proxy.env.DB, testUserId, 'p-sw-old', {
+				now,
+				timeZone: 'Asia/Jakarta'
+			});
+
+			expect(res.convertedInPlace).toBe(false);
+			expect(res.newPeriodId).not.toBe('p-sw-old');
+
+			const [oldPeriod] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, 'p-sw-old'));
+			expect(oldPeriod.status).toBe('completed');
+			expect(oldPeriod.endDate).toBe('2026-12-14');
+			expect(oldPeriod.totalIncome).toBe(5000000);
+			expect(oldPeriod.incomeMode).toBe('with_income');
+
+			const [newPeriod] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, res.newPeriodId));
+			expect(newPeriod.status).toBe('active');
+			expect(newPeriod.incomeMode).toBe('no_income');
+			expect(newPeriod.startDate).toBe('2026-12-15');
+			expect(newPeriod.endDate).toBe('2026-12-31');
+			expect(newPeriod.payDay).toBe(1);
+			expect(newPeriod.totalIncome).toBe(0);
+		});
+
+		it('activates with_income from no_income closing old period with expenses cleanly and rejecting pay date confirmation on no_income', async () => {
+			const now = new Date('2026-12-15T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-act',
+				userId: testUserId,
+				payDay: 1,
+				incomeMode: 'no_income',
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-ni-act-old',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 0,
+				incomeMode: 'no_income',
+				status: 'active',
+				incomeConfirmedAt: now,
+				createdAt: now
+			});
+			await db.insert(category).values({
+				id: 'cat-ni-act-old',
+				userId: testUserId,
+				periodId: 'p-ni-act-old',
+				name: 'Makan',
+				percentage: 0,
+				isSavings: false,
+				status: 'active',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(expense).values({
+				id: 'exp-ni-act-old',
+				userId: testUserId,
+				periodId: 'p-ni-act-old',
+				categoryId: 'cat-ni-act-old',
+				name: 'Sarapan',
+				amount: 25000,
+				date: '2026-12-05',
+				createdAt: now,
+				updatedAt: now
+			});
+
+			await expect(
+				confirmOrDelayPayDate(proxy.env.DB, testUserId, 'p-ni-act-old', {
+					mode: 'keep',
+					targetPayDate: '2027-01-01'
+				})
+			).rejects.toThrow(/Mode Tanpa Pemasukan/i);
+
+			const res = await activateIncomeMode(
+				proxy.env.DB,
+				testUserId,
+				'p-ni-act-old',
+				{
+					payDay: 25,
+					incomeSources: [{ name: 'Gaji Pertama', amount: 8000000 }],
+					categories: [
+						{ name: 'Kebutuhan', percentage: 60, isSavings: false },
+						{ name: 'Tabungan', percentage: 40, isSavings: true }
+					]
+				},
+				{ now, timeZone: 'Asia/Jakarta' }
+			);
+
+			expect(res.convertedInPlace).toBe(false);
+			expect(res.totalIncome).toBe(8000000);
+			expect(res.startDate).toBe('2026-12-15');
+			expect(res.endDate).toBe('2026-12-24');
+
+			const [oldRow] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, 'p-ni-act-old'));
+			expect(oldRow.status).toBe('completed');
+			expect(oldRow.endDate).toBe('2026-12-14');
+			expect(oldRow.incomeMode).toBe('no_income');
+
+			const [settingsRow] = await db
+				.select()
+				.from(userSettings)
+				.where(eq(userSettings.userId, testUserId));
+			expect(settingsRow.incomeMode).toBe('with_income');
+			expect(settingsRow.payDay).toBe(25);
 		});
 	});
 });

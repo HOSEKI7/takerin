@@ -8,6 +8,7 @@ import {
 	type IncomeSourceInput,
 	type CategoryInput
 } from '#lib/validation/onboarding.js';
+import { normalizeIncomeMode, validateNoIncomeCategories } from '#lib/validation/income-mode.js';
 import {
 	getUserSettings,
 	getIncomeSources,
@@ -64,12 +65,80 @@ export const actions: Actions = {
 			throw redirect(303, '/auth/login');
 		}
 
+		const rawLocale = cookies?.get?.('takerin_lang');
+		const locale: 'id' | 'en' = rawLocale === 'en' ? 'en' : 'id';
+
 		const formData = await request.formData();
-		const payDayRaw = formData.get('payDay');
-		const incomeSourcesRaw = formData.get('incomeSources');
+		const incomeMode = normalizeIncomeMode(formData.get('incomeMode'));
 		const categoriesRaw = formData.get('categories');
 
-		const payDayError = validatePayDay(payDayRaw);
+		let parsedCategories: CategoryInput[] = [];
+		try {
+			if (typeof categoriesRaw === 'string') {
+				parsedCategories = JSON.parse(categoriesRaw);
+			}
+		} catch {
+			return fail(400, {
+				errorMessage:
+					locale === 'en' ? 'Invalid category data format.' : 'Format data kategori tidak valid.'
+			});
+		}
+
+		const d1 = getD1(platform);
+		if (!d1) {
+			return fail(500, {
+				errorMessage:
+					locale === 'en'
+						? 'Database is unavailable. Please contact the administrator.'
+						: 'Database tidak tersedia. Silakan hubungi administrator.'
+			});
+		}
+
+		if (incomeMode === 'no_income') {
+			const noIncomeCatError = validateNoIncomeCategories(parsedCategories, locale);
+			if (noIncomeCatError) {
+				return fail(400, { errorMessage: noIncomeCatError });
+			}
+
+			try {
+				await completeOnboarding(d1, locals.user.id, {
+					payDay: 1,
+					incomeMode: 'no_income',
+					incomeSources: [],
+					categories: parsedCategories.map((c) => ({
+						name: c.name.trim(),
+						percentage: 0,
+						isSavings: false
+					})),
+					language: locale
+				});
+			} catch (err: unknown) {
+				console.error('Failed to complete no-income onboarding:', err);
+				return fail(500, {
+					errorMessage:
+						locale === 'en'
+							? 'Failed to save onboarding data. Please try again.'
+							: 'Gagal menyimpan data onboarding. Silakan coba lagi.'
+				});
+			}
+
+			setFlashToastCookie(
+				cookies,
+				{
+					titleKey: 'notifications.toast.onboardingNoIncomeCompletedTitle',
+					descriptionKey: 'notifications.toast.onboardingNoIncomeCompletedDesc',
+					variant: 'success'
+				},
+				300
+			);
+
+			throw redirect(303, '/dashboard');
+		}
+
+		const payDayRaw = formData.get('payDay');
+		const incomeSourcesRaw = formData.get('incomeSources');
+
+		const payDayError = validatePayDay(payDayRaw, locale);
 		if (payDayError) {
 			return fail(400, {
 				errorMessage: payDayError,
@@ -84,11 +153,14 @@ export const actions: Actions = {
 			}
 		} catch {
 			return fail(400, {
-				errorMessage: 'Format data sumber pemasukan tidak valid.'
+				errorMessage:
+					locale === 'en'
+						? 'Invalid income source data format.'
+						: 'Format data sumber pemasukan tidak valid.'
 			});
 		}
 
-		const incomeError = validateIncomeSources(parsedSources);
+		const incomeError = validateIncomeSources(parsedSources, locale);
 		if (incomeError) {
 			return fail(400, {
 				errorMessage: incomeError,
@@ -96,29 +168,11 @@ export const actions: Actions = {
 			});
 		}
 
-		let parsedCategories: CategoryInput[] = [];
-		try {
-			if (typeof categoriesRaw === 'string') {
-				parsedCategories = JSON.parse(categoriesRaw);
-			}
-		} catch {
-			return fail(400, {
-				errorMessage: 'Format data kategori tidak valid.'
-			});
-		}
-
-		const categoryError = validateCategories(parsedCategories);
+		const categoryError = validateCategories(parsedCategories, locale);
 		if (categoryError) {
 			return fail(400, {
 				errorMessage: categoryError,
 				payDay: payDayRaw?.toString()
-			});
-		}
-
-		const d1 = getD1(platform);
-		if (!d1) {
-			return fail(500, {
-				errorMessage: 'Database tidak tersedia. Silakan hubungi administrator.'
 			});
 		}
 
@@ -131,13 +185,18 @@ export const actions: Actions = {
 		try {
 			await completeOnboarding(d1, locals.user.id, {
 				payDay,
+				incomeMode: 'with_income',
 				incomeSources: sources,
-				categories: parsedCategories
+				categories: parsedCategories,
+				language: locale
 			});
 		} catch (err: unknown) {
 			console.error('Failed to complete onboarding:', err);
 			return fail(500, {
-				errorMessage: 'Gagal menyimpan data onboarding. Silakan coba lagi.'
+				errorMessage:
+					locale === 'en'
+						? 'Failed to save onboarding data. Please try again.'
+						: 'Gagal menyimpan data onboarding. Silakan coba lagi.'
 			});
 		}
 

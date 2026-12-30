@@ -123,6 +123,7 @@ export async function generatePeriodSummaryPdf(
 
 	y -= 14;
 
+	const isNoIncome = periodDetail.period.incomeMode === 'no_income';
 	const statusLabel =
 		periodDetail.period.status === 'active'
 			? locale === 'en'
@@ -133,9 +134,13 @@ export async function generatePeriodSummaryPdf(
 				: 'Selesai';
 
 	page.drawText(
-		locale === 'en'
-			? `Pay Day : ${periodDetail.period.payDay} | Status: ${statusLabel}`
-			: `Tanggal Gajian   : ${periodDetail.period.payDay} | Status: ${statusLabel}`,
+		isNoIncome
+			? locale === 'en'
+				? `Mode : No Income (Resets on the 1st) | Status: ${statusLabel}`
+				: `Mode             : Tanpa Pemasukan (Reset tgl 1) | Status: ${statusLabel}`
+			: locale === 'en'
+				? `Pay Day : ${periodDetail.period.payDay} | Status: ${statusLabel}`
+				: `Tanggal Gajian   : ${periodDetail.period.payDay} | Status: ${statusLabel}`,
 		{
 			x: margin,
 			y,
@@ -159,71 +164,119 @@ export async function generatePeriodSummaryPdf(
 		borderWidth: 1
 	});
 
-	const colWidth = contentWidth / 3;
+	if (isNoIncome) {
+		const halfWidth = contentWidth / 2;
 
-	// Col 1: Pemasukan
-	page.drawText(locale === 'en' ? 'Total Income' : 'Total Pemasukan', {
-		x: margin + 12,
-		y: y - 18,
-		size: 9,
-		font: fontRegular,
-		color: grayText
-	});
-	page.drawText(formatRupiah(periodDetail.summary.totalIncome), {
-		x: margin + 12,
-		y: y - 36,
-		size: 13,
-		font: fontBold,
-		color: primaryColor
-	});
-
-	// Col 2: Pengeluaran
-	page.drawText(
-		locale === 'en'
-			? `Total Spent (${periodDetail.summary.spentPercentage}%)`
-			: `Total Terpakai (${periodDetail.summary.spentPercentage}%)`,
-		{
-			x: margin + colWidth + 12,
+		page.drawText(locale === 'en' ? 'Total Expenses' : 'Total Pengeluaran', {
+			x: margin + 12,
 			y: y - 18,
 			size: 9,
 			font: fontRegular,
 			color: grayText
-		}
-	);
-	page.drawText(formatRupiah(periodDetail.summary.totalSpent), {
-		x: margin + colWidth + 12,
-		y: y - 36,
-		size: 13,
-		font: fontBold,
-		color: rgb(0.75, 0.15, 0.15)
-	});
+		});
+		page.drawText(formatRupiah(periodDetail.summary.totalSpent), {
+			x: margin + 12,
+			y: y - 36,
+			size: 13,
+			font: fontBold,
+			color: primaryColor
+		});
 
-	// Col 3: Sisa Saldo
-	page.drawText(locale === 'en' ? 'Remaining Balance' : 'Sisa Saldo', {
-		x: margin + colWidth * 2 + 12,
-		y: y - 18,
-		size: 9,
-		font: fontRegular,
-		color: grayText
-	});
-	page.drawText(formatRupiah(periodDetail.summary.remaining), {
-		x: margin + colWidth * 2 + 12,
-		y: y - 36,
-		size: 13,
-		font: fontBold,
-		color: periodDetail.summary.remaining >= 0 ? primaryColor : rgb(0.85, 0.1, 0.1)
-	});
+		page.drawText(locale === 'en' ? 'Categories Tracked' : 'Jumlah Kategori', {
+			x: margin + halfWidth + 12,
+			y: y - 18,
+			size: 9,
+			font: fontRegular,
+			color: grayText
+		});
+		page.drawText(
+			locale === 'en'
+				? `${periodDetail.categories.length} Categories`
+				: `${periodDetail.categories.length} Kategori`,
+			{
+				x: margin + halfWidth + 12,
+				y: y - 36,
+				size: 13,
+				font: fontBold,
+				color: primaryColor
+			}
+		);
+	} else {
+		const colWidth = contentWidth / 3;
+
+		// Col 1: Pemasukan
+		page.drawText(locale === 'en' ? 'Total Income' : 'Total Pemasukan', {
+			x: margin + 12,
+			y: y - 18,
+			size: 9,
+			font: fontRegular,
+			color: grayText
+		});
+		page.drawText(formatRupiah(periodDetail.summary.totalIncome), {
+			x: margin + 12,
+			y: y - 36,
+			size: 13,
+			font: fontBold,
+			color: primaryColor
+		});
+
+		// Col 2: Pengeluaran
+		page.drawText(
+			locale === 'en'
+				? `Total Spent (${periodDetail.summary.spentPercentage}%)`
+				: `Total Terpakai (${periodDetail.summary.spentPercentage}%)`,
+			{
+				x: margin + colWidth + 12,
+				y: y - 18,
+				size: 9,
+				font: fontRegular,
+				color: grayText
+			}
+		);
+		page.drawText(formatRupiah(periodDetail.summary.totalSpent), {
+			x: margin + colWidth + 12,
+			y: y - 36,
+			size: 13,
+			font: fontBold,
+			color: rgb(0.75, 0.15, 0.15)
+		});
+
+		// Col 3: Sisa Saldo
+		page.drawText(locale === 'en' ? 'Remaining Balance' : 'Sisa Saldo', {
+			x: margin + colWidth * 2 + 12,
+			y: y - 18,
+			size: 9,
+			font: fontRegular,
+			color: grayText
+		});
+		page.drawText(formatRupiah(periodDetail.summary.remaining), {
+			x: margin + colWidth * 2 + 12,
+			y: y - 36,
+			size: 13,
+			font: fontBold,
+			color: periodDetail.summary.remaining >= 0 ? primaryColor : rgb(0.85, 0.1, 0.1)
+		});
+	}
 
 	y -= boxHeight + 28;
 
 	// 4. Category Breakdown Table
-	page.drawText(locale === 'en' ? 'Budget Category Breakdown' : 'Rincian Kategori Budget', {
-		x: margin,
-		y,
-		size: 12,
-		font: fontBold,
-		color: primaryColor
-	});
+	page.drawText(
+		isNoIncome
+			? locale === 'en'
+				? 'Expense Category Breakdown'
+				: 'Rincian Pengeluaran per Kategori'
+			: locale === 'en'
+				? 'Budget Category Breakdown'
+				: 'Rincian Kategori Budget',
+		{
+			x: margin,
+			y,
+			size: 12,
+			font: fontBold,
+			color: primaryColor
+		}
+	);
 
 	y -= 14;
 
@@ -236,135 +289,217 @@ export async function generatePeriodSummaryPdf(
 		color: rgb(0.9, 0.93, 0.9)
 	});
 
-	const colX = {
-		name: margin + 6,
-		persen: margin + 150,
-		alokasi: margin + 210,
-		terpakai: margin + 300,
-		sisa: margin + 390,
-		status: margin + 465
-	};
+	if (isNoIncome) {
+		const noIncomeColX = {
+			name: margin + 8,
+			terpakai: margin + 270,
+			status: margin + 430
+		};
 
-	page.drawText(locale === 'en' ? 'Category' : 'Kategori', {
-		x: colX.name,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
-	page.drawText(locale === 'en' ? 'Percent' : 'Persen', {
-		x: colX.persen,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
-	page.drawText(locale === 'en' ? 'Allocation' : 'Alokasi', {
-		x: colX.alokasi,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
-	page.drawText(locale === 'en' ? 'Spent' : 'Terpakai', {
-		x: colX.terpakai,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
-	page.drawText(locale === 'en' ? 'Remaining' : 'Sisa Saldo', {
-		x: colX.sisa,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
-	page.drawText(locale === 'en' ? 'Status' : 'Status', {
-		x: colX.status,
-		y: y - 14,
-		size: 8,
-		font: fontBold,
-		color: primaryColor
-	});
+		page.drawText(locale === 'en' ? 'Category' : 'Kategori', {
+			x: noIncomeColX.name,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Total Spent' : 'Total Terpakai', {
+			x: noIncomeColX.terpakai,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Status' : 'Status', {
+			x: noIncomeColX.status,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
 
-	y -= 22;
+		y -= 22;
 
-	// Table Rows
-	for (const cat of periodDetail.categories) {
-		if (y < 80) {
-			page = doc.addPage([pageWidth, pageHeight]);
-			y = pageHeight - margin;
-		}
+		for (const cat of periodDetail.categories) {
+			if (y < 80) {
+				page = doc.addPage([pageWidth, pageHeight]);
+				y = pageHeight - margin;
+			}
 
-		const isEven = periodDetail.categories.indexOf(cat) % 2 === 0;
-		if (isEven) {
-			page.drawRectangle({
-				x: margin,
-				y: y - 14,
-				width: contentWidth,
-				height: 18,
-				color: rgb(0.98, 0.98, 0.98)
+			const isEven = periodDetail.categories.indexOf(cat) % 2 === 0;
+			if (isEven) {
+				page.drawRectangle({
+					x: margin,
+					y: y - 14,
+					width: contentWidth,
+					height: 18,
+					color: rgb(0.98, 0.98, 0.98)
+				});
+			}
+
+			page.drawText(cat.name.slice(0, 40), {
+				x: noIncomeColX.name,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: primaryColor
 			});
-		}
-
-		page.drawText(cat.name.slice(0, 26), {
-			x: colX.name,
-			y: y - 10,
-			size: 8,
-			font: fontRegular,
-			color: primaryColor
-		});
-		page.drawText(`${cat.percentage}%`, {
-			x: colX.persen,
-			y: y - 10,
-			size: 8,
-			font: fontRegular,
-			color: grayText
-		});
-		page.drawText(formatRupiah(cat.allocation), {
-			x: colX.alokasi,
-			y: y - 10,
-			size: 8,
-			font: fontRegular,
-			color: primaryColor
-		});
-		page.drawText(formatRupiah(cat.spent), {
-			x: colX.terpakai,
-			y: y - 10,
-			size: 8,
-			font: fontRegular,
-			color: primaryColor
-		});
-		page.drawText(formatRupiah(cat.balance), {
-			x: colX.sisa,
-			y: y - 10,
-			size: 8,
-			font: fontRegular,
-			color: cat.balance >= 0 ? primaryColor : rgb(0.8, 0.1, 0.1)
-		});
-
-		const statusText =
-			cat.status === 'frozen'
-				? locale === 'en'
-					? 'Frozen'
-					: 'Dibekukan'
-				: cat.isSavings
+			page.drawText(formatRupiah(cat.spent), {
+				x: noIncomeColX.terpakai,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: primaryColor
+			});
+			const statusText =
+				cat.status === 'frozen'
 					? locale === 'en'
-						? 'Savings'
-						: 'Tabungan'
+						? 'Frozen'
+						: 'Dibekukan'
 					: locale === 'en'
 						? 'Active'
 						: 'Aktif';
-		page.drawText(statusText, {
-			x: colX.status,
-			y: y - 10,
+			page.drawText(statusText, {
+				x: noIncomeColX.status,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: cat.status === 'frozen' ? rgb(0.5, 0.5, 0.5) : primaryColor
+			});
+
+			y -= 18;
+		}
+	} else {
+		const colX = {
+			name: margin + 6,
+			persen: margin + 150,
+			alokasi: margin + 210,
+			terpakai: margin + 300,
+			sisa: margin + 390,
+			status: margin + 465
+		};
+
+		page.drawText(locale === 'en' ? 'Category' : 'Kategori', {
+			x: colX.name,
+			y: y - 14,
 			size: 8,
-			font: fontRegular,
-			color: cat.status === 'frozen' ? rgb(0.5, 0.5, 0.5) : primaryColor
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Percent' : 'Persen', {
+			x: colX.persen,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Allocation' : 'Alokasi', {
+			x: colX.alokasi,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Spent' : 'Terpakai', {
+			x: colX.terpakai,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Remaining' : 'Sisa Saldo', {
+			x: colX.sisa,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
+		});
+		page.drawText(locale === 'en' ? 'Status' : 'Status', {
+			x: colX.status,
+			y: y - 14,
+			size: 8,
+			font: fontBold,
+			color: primaryColor
 		});
 
-		y -= 18;
+		y -= 22;
+
+		// Table Rows
+		for (const cat of periodDetail.categories) {
+			if (y < 80) {
+				page = doc.addPage([pageWidth, pageHeight]);
+				y = pageHeight - margin;
+			}
+
+			const isEven = periodDetail.categories.indexOf(cat) % 2 === 0;
+			if (isEven) {
+				page.drawRectangle({
+					x: margin,
+					y: y - 14,
+					width: contentWidth,
+					height: 18,
+					color: rgb(0.98, 0.98, 0.98)
+				});
+			}
+
+			page.drawText(cat.name.slice(0, 26), {
+				x: colX.name,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: primaryColor
+			});
+			page.drawText(`${cat.percentage}%`, {
+				x: colX.persen,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: grayText
+			});
+			page.drawText(formatRupiah(cat.allocation), {
+				x: colX.alokasi,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: primaryColor
+			});
+			page.drawText(formatRupiah(cat.spent), {
+				x: colX.terpakai,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: primaryColor
+			});
+			page.drawText(formatRupiah(cat.balance), {
+				x: colX.sisa,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: cat.balance >= 0 ? primaryColor : rgb(0.8, 0.1, 0.1)
+			});
+
+			const statusText =
+				cat.status === 'frozen'
+					? locale === 'en'
+						? 'Frozen'
+						: 'Dibekukan'
+					: cat.isSavings
+						? locale === 'en'
+							? 'Savings'
+							: 'Tabungan'
+						: locale === 'en'
+							? 'Active'
+							: 'Aktif';
+			page.drawText(statusText, {
+				x: colX.status,
+				y: y - 10,
+				size: 8,
+				font: fontRegular,
+				color: cat.status === 'frozen' ? rgb(0.5, 0.5, 0.5) : primaryColor
+			});
+
+			y -= 18;
+		}
 	}
 
 	y -= 20;

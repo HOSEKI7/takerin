@@ -11,6 +11,7 @@ import {
 	type DispatchExecutionOptions
 } from '#lib/server/notifications/dispatcher.js';
 import { formatRupiah } from '#lib/validation/onboarding.js';
+import { isNoIncomeMode, type IncomeMode } from '#lib/validation/income-mode.js';
 
 export interface EvaluateExpenseNotificationParams {
 	userId: string;
@@ -51,7 +52,7 @@ export async function evaluateExpenseNotifications(
 		variant: 'success'
 	};
 
-	let periodRows: Array<{ totalIncome: number }>;
+	let periodRows: Array<{ totalIncome: number; incomeMode?: IncomeMode }>;
 	let categoryRows: Array<{ name: string; percentage: number; isSavings: boolean }>;
 	let spentRows: Array<{ totalSpent: number }>;
 	let preferences: NotificationPreferenceDTO;
@@ -59,7 +60,10 @@ export async function evaluateExpenseNotifications(
 	try {
 		[periodRows, categoryRows, spentRows, preferences] = await Promise.all([
 			db
-				.select({ totalIncome: schema.monthlyPeriod.totalIncome })
+				.select({
+					totalIncome: schema.monthlyPeriod.totalIncome,
+					incomeMode: schema.monthlyPeriod.incomeMode
+				})
 				.from(schema.monthlyPeriod)
 				.where(
 					and(
@@ -111,6 +115,10 @@ export async function evaluateExpenseNotifications(
 	const period = periodRows[0];
 	const cat = categoryRows[0];
 	if (!period || !cat) {
+		return { flashToast: fallbackToast, notificationCreated: false };
+	}
+
+	if (isNoIncomeMode(period.incomeMode)) {
 		return { flashToast: fallbackToast, notificationCreated: false };
 	}
 

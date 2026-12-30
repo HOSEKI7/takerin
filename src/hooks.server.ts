@@ -65,6 +65,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	event.locals.activePeriod = null;
+	event.locals.periodTransitioned = false;
 
 	let ambientDb: D1Database | undefined;
 	try {
@@ -174,9 +175,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 				try {
 					const result = await ensureActivePeriod(d1, event.locals.user.id);
 					event.locals.activePeriod = result?.period ?? null;
+					event.locals.periodTransitioned = Boolean(result?.transitioned);
 				} catch (err) {
 					console.error('Error ensuring active period in hook:', err);
 					event.locals.activePeriod = null;
+					event.locals.periodTransitioned = false;
 				}
 			}
 		}

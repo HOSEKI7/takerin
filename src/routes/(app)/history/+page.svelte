@@ -43,6 +43,7 @@
 	{:else}
 		<div class="space-y-4">
 			{#each data.periods as period (period.id)}
+				{@const periodNoIncome = period.incomeMode === 'no_income'}
 				<a
 					href={resolve('/(app)/history/[periodId]', { periodId: period.id })}
 					class="block transition hover:translate-y-[-1px]"
@@ -66,44 +67,63 @@
 									>
 										{t('history.periodCompleted')}
 									</span>
+									{#if periodNoIncome}
+										<span
+											data-testid="history-badge-no-income"
+											class="rounded-full bg-linen-mist px-2.5 py-0.5 text-[11px] font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+										>
+											{t('incomeMode.badgeNoIncome')}
+										</span>
+									{/if}
 								</div>
 
 								<!-- Financial Metrics Grid -->
-								<div class="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4">
-									<div>
-										<span class="text-[11px] font-medium text-slate dark:text-pebble">
-											{t('dashboard.totalIncome')}
-										</span>
-										<p class="text-sm font-bold text-obsidian dark:text-paper">
-											{formatRupiah(period.totalIncome)}
-										</p>
-									</div>
-									<div>
+								{#if periodNoIncome}
+									<div class="mt-3.5">
 										<span class="text-[11px] font-medium text-slate dark:text-pebble">
 											{t('dashboard.totalSpent')}
 										</span>
-										<p class="text-sm font-bold text-obsidian dark:text-paper">
+										<p class="text-sm font-bold text-forest-ink dark:text-lime-voltage">
 											{formatRupiah(period.totalSpent)}
-											<span class="text-xs font-normal text-slate dark:text-pebble">
-												({period.spentPercentage}%)
+										</p>
+									</div>
+								{:else}
+									<div class="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4">
+										<div>
+											<span class="text-[11px] font-medium text-slate dark:text-pebble">
+												{t('dashboard.totalIncome')}
 											</span>
-										</p>
+											<p class="text-sm font-bold text-obsidian dark:text-paper">
+												{formatRupiah(period.totalIncome)}
+											</p>
+										</div>
+										<div>
+											<span class="text-[11px] font-medium text-slate dark:text-pebble">
+												{t('dashboard.totalSpent')}
+											</span>
+											<p class="text-sm font-bold text-obsidian dark:text-paper">
+												{formatRupiah(period.totalSpent)}
+												<span class="text-xs font-normal text-slate dark:text-pebble">
+													({period.spentPercentage}%)
+												</span>
+											</p>
+										</div>
+										<div>
+											<span class="text-[11px] font-medium text-slate dark:text-pebble">
+												{t('dashboard.remainingBudget')}
+											</span>
+											<p
+												class={`text-sm font-bold ${
+													period.remaining >= 0
+														? 'text-forest-ink dark:text-lime-voltage'
+														: 'text-alarm-red'
+												}`}
+											>
+												{formatRupiah(period.remaining)}
+											</p>
+										</div>
 									</div>
-									<div>
-										<span class="text-[11px] font-medium text-slate dark:text-pebble">
-											{t('dashboard.remainingBudget')}
-										</span>
-										<p
-											class={`text-sm font-bold ${
-												period.remaining >= 0
-													? 'text-forest-ink dark:text-lime-voltage'
-													: 'text-alarm-red'
-											}`}
-										>
-											{formatRupiah(period.remaining)}
-										</p>
-									</div>
-								</div>
+								{/if}
 							</div>
 
 							<!-- AI Summary badge or action link -->

@@ -11,14 +11,25 @@ import {
 	resolveTimeZone,
 	type PayDateConfirmationGateState
 } from '#lib/validation/period.js';
-import type { InAppNotificationDTO } from '#lib/notifications/types.js';
+import { isNoIncomeMode } from '#lib/validation/income-mode.js';
+import type { FlashToastPayload, InAppNotificationDTO } from '#lib/notifications/types.js';
 
 export const load: LayoutServerLoad = async ({ locals, platform, cookies, depends }) => {
 	depends?.('app:notifications');
 
 	const d1 = platform?.env?.DB;
 	const isRegularUser = Boolean(locals.user?.id && locals.user.role !== 'admin');
-	const flashToast = isRegularUser ? consumeFlashToastCookie(cookies) : null;
+	const isNoIncome = isNoIncomeMode(locals.activePeriod?.incomeMode);
+	const consumedFlashToast = isRegularUser ? consumeFlashToastCookie(cookies) : null;
+	const flashToast: FlashToastPayload | null =
+		consumedFlashToast ??
+		(isRegularUser && locals.periodTransitioned && isNoIncome
+			? {
+					titleKey: 'notifications.toast.noIncomeRolloverTitle',
+					descriptionKey: 'notifications.toast.noIncomeRolloverDesc',
+					variant: 'info'
+				}
+			: null);
 
 	let incomeSources: Array<{ id: string; name: string; amount: number }> = [];
 	let notifications: InAppNotificationDTO[] = [];
@@ -28,15 +39,20 @@ export const load: LayoutServerLoad = async ({ locals, platform, cookies, depend
 	if (d1 && locals.user?.id) {
 		try {
 			const canQueryD1 = typeof (d1 as Partial<D1Database>).prepare === 'function';
+			const shouldCheckPayDateGate = Boolean(
+				isRegularUser && locals.activePeriod && !isNoIncome && canQueryD1
+			);
 			const [sources, feed, settings, pref] = await Promise.all([
-				getIncomeSources(d1, locals.user.id, locals.activePeriod?.id),
+				isNoIncome
+					? Promise.resolve([])
+					: getIncomeSources(d1, locals.user.id, locals.activePeriod?.id),
 				isRegularUser
 					? getInAppNotifications(d1, locals.user.id, { limit: 20 })
 					: Promise.resolve({ items: [], unreadCount: 0 }),
-				isRegularUser && locals.activePeriod && canQueryD1
+				shouldCheckPayDateGate
 					? getUserSettings(d1, locals.user.id).catch(() => null)
 					: Promise.resolve(null),
-				isRegularUser && locals.activePeriod && canQueryD1
+				shouldCheckPayDateGate
 					? getNotificationPreference(d1, locals.user.id).catch(() => null)
 					: Promise.resolve(null)
 			]);
@@ -48,7 +64,7 @@ export const load: LayoutServerLoad = async ({ locals, platform, cookies, depend
 			notifications = feed.items;
 			unreadNotificationCount = feed.unreadCount;
 
-			if (isRegularUser && locals.activePeriod) {
+			if (isRegularUser && locals.activePeriod && !isNoIncome) {
 				const routinePayDay = settings?.payDay ?? locals.activePeriod.payDay;
 				const timeZone = resolveTimeZone(pref?.timezone ?? DEFAULT_TIMEZONE);
 				const todayISO = formatDateISOInTimeZone(new Date(), timeZone);

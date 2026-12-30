@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
+	import type { IncomeMode } from '#lib/validation/income-mode.js';
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
 	import ProgressBar from './ProgressBar.svelte';
@@ -18,12 +19,14 @@
 	} from '@hugeicons/core-free-icons';
 
 	interface Props {
+		incomeMode?: IncomeMode;
 		onfinish?: () => void;
 		onskip?: () => void;
 		class?: string;
 	}
 
-	let { onfinish, onskip, class: className = '' }: Props = $props();
+	let { incomeMode = 'with_income', onfinish, onskip, class: className = '' }: Props = $props();
+	const isNoIncome = $derived(incomeMode === 'no_income');
 
 	let currentSlide = $state(0);
 	const TOTAL_SLIDES = 4;
@@ -140,58 +143,98 @@
 							<span
 								class="rounded-full bg-lime-voltage/20 px-2 py-0.5 text-[11px] font-bold text-forest-ink dark:text-lime-voltage"
 							>
-								{t('onboarding.tutorial.mockup.remaining72')}
+								{isNoIncome
+									? t('onboarding.tutorial.noIncome.resetBadge')
+									: t('onboarding.tutorial.mockup.remaining72')}
 							</span>
 						</div>
 
-						<div class="mt-4 space-y-3 text-left">
-							<div
-								class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
-							>
-								<div class="flex items-center justify-between text-xs font-bold">
-									<span class="flex items-center gap-1.5 text-obsidian dark:text-paper">
-										<HugeiconsIcon
-											icon={Wallet01Icon}
-											size={14}
-											class="text-forest-ink dark:text-lime-voltage"
-										/>
-										{t('onboarding.tutorial.mockup.needs50')}
-									</span>
-									<span class="font-black text-forest-ink dark:text-lime-voltage">Rp 2.450.000</span
-									>
+						{#if isNoIncome}
+							<div class="mt-4 space-y-3 text-left">
+								<div
+									class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
+								>
+									<div class="text-[11px] font-semibold text-slate dark:text-pebble">
+										{t('onboarding.tutorial.noIncome.totalExpenseLabel')}
+									</div>
+									<div class="mt-1 text-xl font-black text-forest-ink dark:text-lime-voltage">
+										Rp 485.000
+									</div>
 								</div>
-								<ProgressBar value={49} max={100} variant="lime" class="mt-2" />
-								<div class="mt-1 flex justify-between text-[10px] text-slate dark:text-pebble">
-									<span>{t('onboarding.tutorial.mockup.used2550')}</span>
-									<span>{t('onboarding.tutorial.mockup.alloc5000')}</span>
-								</div>
-							</div>
 
-							<div
-								class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
-							>
-								<div class="flex items-center justify-between text-xs font-bold">
-									<span class="flex items-center gap-1.5 text-obsidian dark:text-paper">
-										<HugeiconsIcon
-											icon={PiggyBankIcon}
-											size={14}
-											class="text-spruce dark:text-lime-voltage"
-										/>
-										{t('onboarding.tutorial.mockup.savings20')}
-									</span>
-									<span class="font-black text-forest-ink dark:text-lime-voltage">Rp 2.000.000</span
-									>
+								<div
+									class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
+								>
+									<div class="flex items-center justify-between text-xs font-bold">
+										<span class="flex items-center gap-1.5 text-obsidian dark:text-paper">
+											<HugeiconsIcon
+												icon={Wallet01Icon}
+												size={14}
+												class="text-forest-ink dark:text-lime-voltage"
+											/>
+											{t('onboarding.tutorial.noIncome.sampleCategory')}
+										</span>
+										<span class="font-black text-forest-ink dark:text-lime-voltage">Rp 250.000</span
+										>
+									</div>
 								</div>
-								<ProgressBar value={100} max={100} variant="lime" class="mt-2" />
 							</div>
-						</div>
+						{:else}
+							<div class="mt-4 space-y-3 text-left">
+								<div
+									class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
+								>
+									<div class="flex items-center justify-between text-xs font-bold">
+										<span class="flex items-center gap-1.5 text-obsidian dark:text-paper">
+											<HugeiconsIcon
+												icon={Wallet01Icon}
+												size={14}
+												class="text-forest-ink dark:text-lime-voltage"
+											/>
+											{t('onboarding.tutorial.mockup.needs50')}
+										</span>
+										<span class="font-black text-forest-ink dark:text-lime-voltage"
+											>Rp 2.450.000</span
+										>
+									</div>
+									<ProgressBar value={49} max={100} variant="lime" class="mt-2" />
+									<div class="mt-1 flex justify-between text-[10px] text-slate dark:text-pebble">
+										<span>{t('onboarding.tutorial.mockup.used2550')}</span>
+										<span>{t('onboarding.tutorial.mockup.alloc5000')}</span>
+									</div>
+								</div>
+
+								<div
+									class="rounded-xl border border-fog/80 bg-paper p-3 shadow-xs dark:border-dark-border dark:bg-dark-card"
+								>
+									<div class="flex items-center justify-between text-xs font-bold">
+										<span class="flex items-center gap-1.5 text-obsidian dark:text-paper">
+											<HugeiconsIcon
+												icon={PiggyBankIcon}
+												size={14}
+												class="text-spruce dark:text-lime-voltage"
+											/>
+											{t('onboarding.tutorial.mockup.savings20')}
+										</span>
+										<span class="font-black text-forest-ink dark:text-lime-voltage"
+											>Rp 2.000.000</span
+										>
+									</div>
+									<ProgressBar value={100} max={100} variant="lime" class="mt-2" />
+								</div>
+							</div>
+						{/if}
 					</div>
 
 					<h2 class="text-xl font-black text-obsidian sm:text-2xl dark:text-paper">
-						{t('onboarding.tutorial.slide1Title')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide1Title')
+							: t('onboarding.tutorial.slide1Title')}
 					</h2>
 					<p class="mt-2.5 max-w-lg text-sm leading-relaxed text-charcoal dark:text-linen-mist/90">
-						{t('onboarding.tutorial.slide1Desc')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide1Desc')
+							: t('onboarding.tutorial.slide1Desc')}
 					</p>
 				</div>
 			{:else if currentSlide === 1}
@@ -284,7 +327,9 @@
 							<span
 								class="rounded-full bg-forest-ink/10 px-2 py-0.5 text-[11px] font-bold text-forest-ink dark:bg-lime-voltage/20 dark:text-lime-voltage"
 							>
-								{t('onboarding.tutorial.mockup.endOfMonth')}
+								{isNoIncome
+									? t('onboarding.tutorial.noIncome.everyFirst')
+									: t('onboarding.tutorial.mockup.endOfMonth')}
 							</span>
 						</div>
 
@@ -298,16 +343,22 @@
 								{t('onboarding.tutorial.mockup.autoAnalysis')}
 							</div>
 							<p class="mt-2 text-xs leading-relaxed text-charcoal dark:text-linen-mist">
-								{t('onboarding.tutorial.mockup.aiQuote')}
+								{isNoIncome
+									? t('onboarding.tutorial.noIncome.aiQuote')
+									: t('onboarding.tutorial.mockup.aiQuote')}
 							</p>
 						</div>
 					</div>
 
 					<h2 class="text-xl font-black text-obsidian sm:text-2xl dark:text-paper">
-						{t('onboarding.tutorial.slide3Title')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide3Title')
+							: t('onboarding.tutorial.slide3Title')}
 					</h2>
 					<p class="mt-2.5 max-w-lg text-sm leading-relaxed text-charcoal dark:text-linen-mist/90">
-						{t('onboarding.tutorial.slide3Desc')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide3Desc')
+							: t('onboarding.tutorial.slide3Desc')}
 					</p>
 				</div>
 			{:else if currentSlide === 3}
@@ -325,32 +376,57 @@
 						</div>
 
 						<div class="mt-6 flex flex-wrap justify-center gap-2">
-							<span
-								class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
-							>
-								<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
-								{t('onboarding.tutorial.mockup.payDaySet')}
-							</span>
-							<span
-								class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
-							>
-								<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
-								{t('onboarding.tutorial.mockup.incomeAdded')}
-							</span>
-							<span
-								class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
-							>
-								<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
-								{t('onboarding.tutorial.mockup.categories100')}
-							</span>
+							{#if isNoIncome}
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.noIncome.badgeReset')}
+								</span>
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.noIncome.badgeCategories')}
+								</span>
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.noIncome.badgeUpgrade')}
+								</span>
+							{:else}
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.mockup.payDaySet')}
+								</span>
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.mockup.incomeAdded')}
+								</span>
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
+									{t('onboarding.tutorial.mockup.categories100')}
+								</span>
+							{/if}
 						</div>
 					</div>
 
 					<h2 class="text-xl font-black text-obsidian sm:text-2xl dark:text-paper">
-						{t('onboarding.tutorial.slide4Title')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide4Title')
+							: t('onboarding.tutorial.slide4Title')}
 					</h2>
 					<p class="mt-2.5 max-w-lg text-sm leading-relaxed text-charcoal dark:text-linen-mist/90">
-						{t('onboarding.tutorial.slide4Desc')}
+						{isNoIncome
+							? t('onboarding.tutorial.noIncome.slide4Desc')
+							: t('onboarding.tutorial.slide4Desc')}
 					</p>
 				</div>
 			{/if}

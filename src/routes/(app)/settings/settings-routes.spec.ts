@@ -32,12 +32,25 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 		it('loads profile, settings, activePeriod, and periods list when authenticated', async () => {
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 25, language: 'id', theme: 'light' },
-				activePeriod: { id: 'p1', startDate: '2026-09-25', endDate: '2026-10-24', payDay: 25 }
+				settings: { payDay: 25, incomeMode: 'with_income', language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-09-25',
+					endDate: '2026-10-24',
+					payDay: 25,
+					incomeMode: 'with_income'
+				}
 			});
 
 			vi.spyOn(settingsDb, 'getAllUserPeriodsForExportSelection').mockResolvedValueOnce([
-				{ id: 'p1', startDate: '2026-09-25', endDate: '2026-10-24', payDay: 25, status: 'active' }
+				{
+					id: 'p1',
+					startDate: '2026-09-25',
+					endDate: '2026-10-24',
+					payDay: 25,
+					incomeMode: 'with_income',
+					status: 'active'
+				}
 			]);
 
 			const result = (await load({
@@ -91,8 +104,14 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 			// Mock active period whose endDate is in the past/today so timing check fails
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 25, language: 'id', theme: 'light' },
-				activePeriod: { id: 'p1', startDate: '2026-09-20', endDate: '2026-10-20', payDay: 25 }
+				settings: { payDay: 25, incomeMode: 'with_income', language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-09-20',
+					endDate: '2026-10-20',
+					payDay: 25,
+					incomeMode: 'with_income'
+				}
 			});
 
 			const formData = new FormData();
@@ -111,8 +130,14 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 		it('updates language and theme successfully', async () => {
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 25, language: 'id', theme: 'light' },
-				activePeriod: { id: 'p1', startDate: '2026-09-25', endDate: '2026-10-24', payDay: 25 }
+				settings: { payDay: 25, incomeMode: 'with_income', language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-09-25',
+					endDate: '2026-10-24',
+					payDay: 25,
+					incomeMode: 'with_income'
+				}
 			});
 
 			const spy = vi.spyOn(settingsDb, 'updateUserSettings').mockResolvedValueOnce();
@@ -136,8 +161,14 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 		it('allows saving language and theme when unchanged payDay is submitted during locked period', async () => {
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 25, language: 'id', theme: 'light' },
-				activePeriod: { id: 'p1', startDate: '2026-09-20', endDate: '2026-10-20', payDay: 25 }
+				settings: { payDay: 25, incomeMode: 'with_income', language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-09-20',
+					endDate: '2026-10-20',
+					payDay: 25,
+					incomeMode: 'with_income'
+				}
 			});
 
 			const spy = vi.spyOn(settingsDb, 'updateUserSettings').mockResolvedValueOnce();
@@ -163,8 +194,14 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 		it('rejects changing payDay when period is in extended bridge transition', async () => {
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 1, language: 'id', theme: 'light' },
-				activePeriod: { id: 'p1', startDate: '2026-11-28', endDate: '2026-12-31', payDay: 28 }
+				settings: { payDay: 1, incomeMode: 'with_income', language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-11-28',
+					endDate: '2026-12-31',
+					payDay: 28,
+					incomeMode: 'with_income'
+				}
 			});
 
 			const formData = new FormData();
@@ -186,12 +223,13 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 		it('syncs active period endDate and clears one-time override when changing routine payDay', async () => {
 			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
 				user: mockUser,
-				settings: { payDay: 1, language: 'id', theme: 'light' },
+				settings: { payDay: 1, incomeMode: 'with_income', language: 'id', theme: 'light' },
 				activePeriod: {
 					id: 'p1',
 					startDate: '2026-12-01',
 					endDate: '2027-01-04',
 					payDay: 1,
+					incomeMode: 'with_income',
 					nextPayDateOverride: '2027-01-05',
 					payDateConfirmedFor: '2027-01-05'
 				}

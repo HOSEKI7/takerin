@@ -32,6 +32,7 @@
 	}
 
 	let { data, form }: PageProps = $props();
+	const isNoIncome = $derived(data.period?.incomeMode === 'no_income');
 
 	// Active categories in local state for editing
 	let categories = $state<CategoryFormState[]>(
@@ -97,15 +98,16 @@
 			currentActive: categories,
 			initialFrozen: data.frozenCategories ?? [],
 			currentFrozen: frozenCategories,
-			freezeCategoryIds
+			freezeCategoryIds,
+			mode: data.period?.incomeMode ?? 'with_income'
 		})
 	);
 
 	const canSave = $derived(
 		hasChanges &&
-			isExactly100 &&
+			(isNoIncome || isExactly100) &&
 			!hasEmptyNames &&
-			!hasInvalidPercentages &&
+			(isNoIncome || !hasInvalidPercentages) &&
 			categories.length > 0 &&
 			!isSaving
 	);
@@ -150,6 +152,18 @@
 		const trimmedName = newCatName.trim();
 		if (!trimmedName) {
 			addErrorMessage = t('categories.addErrorNameRequired');
+			return;
+		}
+		if (isNoIncome) {
+			categories.push({
+				id: 'new-' + crypto.randomUUID(),
+				name: trimmedName,
+				percentage: 0,
+				isSavings: false,
+				spent: 0,
+				balance: 0
+			});
+			showAddModal = false;
 			return;
 		}
 		if (newCatPercentage <= 0 || newCatPercentage >= 100) {
@@ -261,7 +275,9 @@
 		const target = candidateToFreeze;
 		const remaining = categories.filter((c) => (c.id || c.name) !== (target.id || target.name));
 
-		if (freezeRedistributeMode === 'auto') {
+		if (isNoIncome) {
+			categories = remaining;
+		} else if (freezeRedistributeMode === 'auto') {
 			// Proportional redistribution using tested helper
 			const redistributed = redistributePercentage(remaining, target.percentage);
 			categories = redistributed;
@@ -292,17 +308,17 @@
 		// If existing in database, mark for freeze in action and preserve allocation
 		if (target.id && !target.id.startsWith('new-')) {
 			freezeCategoryIds.push(target.id);
-			const frozenAllocation = Math.round(
-				(data.period?.totalIncome ?? 0) * (target.percentage / 100)
-			);
+			const frozenAllocation = isNoIncome
+				? 0
+				: Math.round((data.period?.totalIncome ?? 0) * (target.percentage / 100));
 			const frozenSpent = target.spent ?? 0;
 			frozenCategories.push({
 				id: target.id,
 				name: target.name,
-				percentage: target.percentage,
+				percentage: isNoIncome ? 0 : target.percentage,
 				allocation: frozenAllocation,
 				spent: frozenSpent,
-				balance: frozenAllocation - frozenSpent,
+				balance: isNoIncome ? 0 : frozenAllocation - frozenSpent,
 				isSavings: target.isSavings,
 				status: 'frozen'
 			});
@@ -321,7 +337,7 @@
 				{t('categories.title')}
 			</h1>
 			<p class="mt-1 text-xs text-slate sm:text-sm dark:text-pebble">
-				{t('categories.subtitle')}
+				{isNoIncome ? t('categories.noIncomeSubtitle') : t('categories.subtitle')}
 			</p>
 		</div>
 
@@ -366,60 +382,93 @@
 		</div>
 	{/if}
 
-	<!-- ALLOCATION SUMMARY BAR (Enforces 100% total) -->
+	<!-- ALLOCATION SUMMARY BAR (Enforces 100% total in with_income mode) -->
 	<div class="mb-6">
 		<Card variant="default" padding="md" class="shadow-sm">
-			<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-				<div>
-					<div class="flex items-center gap-2">
-						<span
-							class="text-xs font-semibold tracking-wider text-slate uppercase dark:text-pebble"
-						>
-							{t('categories.totalAllocated')}
-						</span>
-						{#if isExactly100}
+			{#if isNoIncome}
+				<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+					<div>
+						<div class="flex flex-wrap items-center gap-2">
 							<span
 								class="rounded-full bg-linen-mist px-2.5 py-0.5 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
 							>
-								{t('categories.exactly100')}
+								{t('incomeMode.badgeNoIncome')}
 							</span>
-						{:else}
-							<span
-								class="rounded-full bg-alarm-red/10 px-2.5 py-0.5 text-xs font-bold text-alarm-red dark:bg-alarm-red/20"
-							>
-								{totalPercentage > 100
-									? t('categories.overPercent', { percent: Math.abs(differenceFrom100) })
-									: t('categories.underPercent', { percent: differenceFrom100 })}
+							<span class="text-xs font-medium text-slate dark:text-pebble">
+								{t('incomeMode.resetDayOneBadge')}
 							</span>
-						{/if}
+						</div>
+						<p class="mt-1.5 text-xs text-slate sm:text-sm dark:text-pebble">
+							{t('categories.noIncomeSummaryDesc', { count: categories.length })}
+						</p>
 					</div>
-					<p class="mt-1 text-2xl font-black text-obsidian sm:text-3xl dark:text-paper">
-						{totalPercentage}%
-					</p>
+
+					<div class="flex flex-wrap items-center gap-2.5">
+						<Button
+							type="button"
+							variant="primary"
+							size="sm"
+							onclick={openAddModal}
+							class="flex items-center gap-1.5 font-bold shadow-sm"
+						>
+							<HugeiconsIcon icon={PlusSignIcon} class="h-4 w-4" />
+							<span>{t('categories.addCategoryButton')}</span>
+						</Button>
+					</div>
+				</div>
+			{:else}
+				<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+					<div>
+						<div class="flex items-center gap-2">
+							<span
+								class="text-xs font-semibold tracking-wider text-slate uppercase dark:text-pebble"
+							>
+								{t('categories.totalAllocated')}
+							</span>
+							{#if isExactly100}
+								<span
+									class="rounded-full bg-linen-mist px-2.5 py-0.5 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+								>
+									{t('categories.exactly100')}
+								</span>
+							{:else}
+								<span
+									class="rounded-full bg-alarm-red/10 px-2.5 py-0.5 text-xs font-bold text-alarm-red dark:bg-alarm-red/20"
+								>
+									{totalPercentage > 100
+										? t('categories.overPercent', { percent: Math.abs(differenceFrom100) })
+										: t('categories.underPercent', { percent: differenceFrom100 })}
+								</span>
+							{/if}
+						</div>
+						<p class="mt-1 text-2xl font-black text-obsidian sm:text-3xl dark:text-paper">
+							{totalPercentage}%
+						</p>
+					</div>
+
+					<div class="flex flex-wrap items-center gap-2.5">
+						<Button
+							type="button"
+							variant="primary"
+							size="sm"
+							onclick={openAddModal}
+							class="flex items-center gap-1.5 font-bold shadow-sm"
+						>
+							<HugeiconsIcon icon={PlusSignIcon} class="h-4 w-4" />
+							<span>{t('categories.addCategoryButton')}</span>
+						</Button>
+					</div>
 				</div>
 
-				<div class="flex flex-wrap items-center gap-2.5">
-					<Button
-						type="button"
-						variant="primary"
-						size="sm"
-						onclick={openAddModal}
-						class="flex items-center gap-1.5 font-bold shadow-sm"
-					>
-						<HugeiconsIcon icon={PlusSignIcon} class="h-4 w-4" />
-						<span>{t('categories.addCategoryButton')}</span>
-					</Button>
+				<!-- Progress Indicator -->
+				<div class="mt-3.5">
+					<ProgressBar
+						value={Math.min(100, totalPercentage)}
+						max={100}
+						variant={isExactly100 ? 'lime' : 'danger'}
+					/>
 				</div>
-			</div>
-
-			<!-- Progress Indicator -->
-			<div class="mt-3.5">
-				<ProgressBar
-					value={Math.min(100, totalPercentage)}
-					max={100}
-					variant={isExactly100 ? 'lime' : 'danger'}
-				/>
-			</div>
+			{/if}
 		</Card>
 	</div>
 
@@ -435,7 +484,9 @@
 					syncFromData();
 					notifySuccess(
 						t('notifications.toast.categoriesSavedTitle'),
-						t('notifications.toast.categoriesSavedDesc')
+						isNoIncome
+							? t('notifications.toast.categoriesNoIncomeSavedDesc')
+							: t('notifications.toast.categoriesSavedDesc')
 					);
 				} else if (result.type === 'failure') {
 					notifyError(
@@ -476,19 +527,21 @@
 				<h2 class="text-base font-extrabold text-obsidian sm:text-lg dark:text-paper">
 					{t('categories.activeCategories', { count: categories.length })}
 				</h2>
-				<span class="text-xs text-slate dark:text-pebble">
-					{t('categories.monthlyIncome', { amount: formatRupiah(data.period?.totalIncome ?? 0) })}
-				</span>
+				{#if !isNoIncome}
+					<span class="text-xs text-slate dark:text-pebble">
+						{t('categories.monthlyIncome', { amount: formatRupiah(data.period?.totalIncome ?? 0) })}
+					</span>
+				{/if}
 			</div>
 
 			<div class="space-y-3">
 				{#each categories as cat, idx (cat.id || idx)}
-					{@const currentAllocation = Math.round(
-						(data.period?.totalIncome ?? 0) * (cat.percentage / 100)
-					)}
-					{@const currentBalance = currentAllocation - (cat.spent ?? 0)}
+					{@const currentAllocation = isNoIncome
+						? 0
+						: Math.round((data.period?.totalIncome ?? 0) * (cat.percentage / 100))}
+					{@const currentBalance = isNoIncome ? 0 : currentAllocation - (cat.spent ?? 0)}
 					<div
-						class="rounded-xl border p-4 transition-colors {cat.isSavings
+						class="rounded-xl border p-4 transition-colors {!isNoIncome && cat.isSavings
 							? 'border-spruce/30 bg-linen-mist/20 dark:border-lime-voltage/30 dark:bg-spruce/10'
 							: 'border-fog bg-paper dark:border-dark-border dark:bg-dark-card'}"
 					>
@@ -496,11 +549,12 @@
 						<div class="flex items-start justify-between gap-2">
 							<div class="flex flex-1 items-center gap-2">
 								<div
-									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {cat.isSavings
+									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {!isNoIncome &&
+									cat.isSavings
 										? 'bg-spruce/15 text-spruce dark:bg-lime-voltage/20 dark:text-lime-voltage'
 										: 'bg-fog text-forest-ink dark:bg-dark-surface dark:text-linen-mist'}"
 								>
-									{#if cat.isSavings}
+									{#if !isNoIncome && cat.isSavings}
 										<HugeiconsIcon icon={PiggyBankIcon} class="h-4.5 w-4.5" />
 									{:else}
 										<HugeiconsIcon icon={Wallet01Icon} class="h-4.5 w-4.5" />
@@ -530,122 +584,133 @@
 							</button>
 						</div>
 
-						<!-- Savings checkbox -->
-						<div class="mt-2 flex items-center gap-2 pl-10">
-							<label
-								class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal dark:text-linen-mist"
+						{#if isNoIncome}
+							<div
+								class="mt-2.5 flex items-center justify-between pl-10 text-xs text-slate dark:text-pebble"
 							>
-								<input
-									type="checkbox"
-									bind:checked={cat.isSavings}
-									class="h-4 w-4 rounded border-fog text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:text-lime-voltage"
-								/>
-								<span>{t('categories.isSavingsLabel')}</span>
-							</label>
-						</div>
+								<span>{t('dashboard.noIncomeCategorySpentLabel')}</span>
+								<span class="font-mono font-bold text-forest-ink dark:text-lime-voltage">
+									{formatRupiah(cat.spent ?? 0)}
+								</span>
+							</div>
+						{:else}
+							<!-- Savings checkbox -->
+							<div class="mt-2 flex items-center gap-2 pl-10">
+								<label
+									class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal dark:text-linen-mist"
+								>
+									<input
+										type="checkbox"
+										bind:checked={cat.isSavings}
+										class="h-4 w-4 rounded border-fog text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:text-lime-voltage"
+									/>
+									<span>{t('categories.isSavingsLabel')}</span>
+								</label>
+							</div>
 
-						<!-- Allocation & Stepper Info Panel (Prominently placed above slider) -->
-						<div class="mt-3.5 border-t border-fog pt-3 dark:border-dark-border">
-							<div class="flex items-center justify-between gap-3">
-								<!-- Left: Dynamic Rupiah Allocation & Balance -->
-								<div class="min-w-0 flex-1 space-y-0.5">
-									<div class="flex items-baseline gap-1.5">
-										<span class="text-xs font-medium text-slate dark:text-pebble">
-											{t('categories.allocationLabel')}:
-										</span>
-										<span
-											class="font-mono text-sm font-extrabold text-obsidian sm:text-base dark:text-paper"
-										>
-											{formatRupiah(currentAllocation)}
-										</span>
-									</div>
-									<div
-										class="flex flex-wrap items-center gap-x-2 text-xs text-slate dark:text-pebble"
-									>
-										<div>
-											<span>{t('categories.balanceLabel')}: </span>
+							<!-- Allocation & Stepper Info Panel (Prominently placed above slider) -->
+							<div class="mt-3.5 border-t border-fog pt-3 dark:border-dark-border">
+								<div class="flex items-center justify-between gap-3">
+									<!-- Left: Dynamic Rupiah Allocation & Balance -->
+									<div class="min-w-0 flex-1 space-y-0.5">
+										<div class="flex items-baseline gap-1.5">
+											<span class="text-xs font-medium text-slate dark:text-pebble">
+												{t('categories.allocationLabel')}:
+											</span>
 											<span
-												class="font-mono font-bold {currentBalance < 0
-													? 'text-alarm-red'
-													: 'text-forest-ink dark:text-lime-voltage'}"
+												class="font-mono text-sm font-extrabold text-obsidian sm:text-base dark:text-paper"
 											>
-												{formatRupiah(currentBalance)}
+												{formatRupiah(currentAllocation)}
 											</span>
 										</div>
-										{#if cat.spent !== undefined && cat.spent > 0}
-											<span class="text-slate/80 dark:text-pebble/80">
-												• {t('categories.spentLabel', { amount: formatRupiah(cat.spent) })}
-											</span>
-										{/if}
-									</div>
-								</div>
-
-								<!-- Right: Micro Stepper Group with Percentage Input -->
-								<div class="flex items-center gap-1">
-									<!-- Stepper [-] -->
-									<button
-										type="button"
-										aria-label={t('categories.stepDownAria', { name: cat.name })}
-										onclick={() => stepPercentage(cat, -1)}
-										disabled={cat.percentage <= 1}
-										class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
-									>
-										<HugeiconsIcon icon={MinusSignIcon} size={14} />
-									</button>
-
-									<!-- Percentage Input Box -->
-									<div class="relative w-16 sm:w-18">
-										<input
-											id={`pct-${cat.id || idx}`}
-											type="number"
-											min="1"
-											max="100"
-											step="0.5"
-											inputmode="decimal"
-											aria-label={t('categories.percentageLabel')}
-											bind:value={cat.percentage}
-											required
-											class="w-full rounded-lg border border-fog bg-paper py-1 pr-4.5 pl-1.5 text-center font-mono text-xs font-bold text-obsidian transition focus:border-forest-ink focus:outline-none sm:text-sm dark:border-dark-border dark:bg-dark-surface dark:text-paper"
-										/>
-										<span
-											class="pointer-events-none absolute top-1.5 right-1.5 text-xs font-semibold text-slate dark:text-pebble"
-											>%</span
+										<div
+											class="flex flex-wrap items-center gap-x-2 text-xs text-slate dark:text-pebble"
 										>
+											<div>
+												<span>{t('categories.balanceLabel')}: </span>
+												<span
+													class="font-mono font-bold {currentBalance < 0
+														? 'text-alarm-red'
+														: 'text-forest-ink dark:text-lime-voltage'}"
+												>
+													{formatRupiah(currentBalance)}
+												</span>
+											</div>
+											{#if cat.spent !== undefined && cat.spent > 0}
+												<span class="text-slate/80 dark:text-pebble/80">
+													• {t('categories.spentLabel', { amount: formatRupiah(cat.spent) })}
+												</span>
+											{/if}
+										</div>
 									</div>
 
-									<!-- Stepper [+] -->
-									<button
-										type="button"
-										aria-label={t('categories.stepUpAria', { name: cat.name })}
-										onclick={() => stepPercentage(cat, 1)}
-										disabled={cat.percentage >= 100}
-										class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
-									>
-										<HugeiconsIcon icon={PlusSignIcon} size={14} />
-									</button>
-								</div>
-							</div>
+									<!-- Right: Micro Stepper Group with Percentage Input -->
+									<div class="flex items-center gap-1">
+										<!-- Stepper [-] -->
+										<button
+											type="button"
+											aria-label={t('categories.stepDownAria', { name: cat.name })}
+											onclick={() => stepPercentage(cat, -1)}
+											disabled={cat.percentage <= 1}
+											class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
+										>
+											<HugeiconsIcon icon={MinusSignIcon} size={14} />
+										</button>
 
-							<!-- Full-Width Touch Slider Track with Touch Cushion -->
-							<div class="mt-2.5 py-1.5">
-								<input
-									type="range"
-									min="1"
-									max="100"
-									step="0.5"
-									bind:value={cat.percentage}
-									aria-label={t('categories.sliderAria', { name: cat.name })}
-									class="h-2.5 w-full cursor-pointer rounded-lg bg-fog/80 accent-forest-ink transition-all sm:h-3 dark:bg-dark-surface dark:accent-lime-voltage"
-								/>
-								<div
-									class="mt-1 flex justify-between text-xs font-medium text-slate/70 dark:text-pebble/70"
-								>
-									<span>1%</span>
-									<span>50%</span>
-									<span>100%</span>
+										<!-- Percentage Input Box -->
+										<div class="relative w-16 sm:w-18">
+											<input
+												id={`pct-${cat.id || idx}`}
+												type="number"
+												min="1"
+												max="100"
+												step="0.5"
+												inputmode="decimal"
+												aria-label={t('categories.percentageLabel')}
+												bind:value={cat.percentage}
+												required
+												class="w-full rounded-lg border border-fog bg-paper py-1 pr-4.5 pl-1.5 text-center font-mono text-xs font-bold text-obsidian transition focus:border-forest-ink focus:outline-none sm:text-sm dark:border-dark-border dark:bg-dark-surface dark:text-paper"
+											/>
+											<span
+												class="pointer-events-none absolute top-1.5 right-1.5 text-xs font-semibold text-slate dark:text-pebble"
+												>%</span
+											>
+										</div>
+
+										<!-- Stepper [+] -->
+										<button
+											type="button"
+											aria-label={t('categories.stepUpAria', { name: cat.name })}
+											onclick={() => stepPercentage(cat, 1)}
+											disabled={cat.percentage >= 100}
+											class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fog bg-paper text-charcoal transition hover:bg-fog/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:hover:bg-dark-border"
+										>
+											<HugeiconsIcon icon={PlusSignIcon} size={14} />
+										</button>
+									</div>
+								</div>
+
+								<!-- Full-Width Touch Slider Track with Touch Cushion -->
+								<div class="mt-2.5 py-1.5">
+									<input
+										type="range"
+										min="1"
+										max="100"
+										step="0.5"
+										bind:value={cat.percentage}
+										aria-label={t('categories.sliderAria', { name: cat.name })}
+										class="h-2.5 w-full cursor-pointer rounded-lg bg-fog/80 accent-forest-ink transition-all sm:h-3 dark:bg-dark-surface dark:accent-lime-voltage"
+									/>
+									<div
+										class="mt-1 flex justify-between text-xs font-medium text-slate/70 dark:text-pebble/70"
+									>
+										<span>1%</span>
+										<span>50%</span>
+										<span>100%</span>
+									</div>
 								</div>
 							</div>
-						</div>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -690,18 +755,24 @@
 							</div>
 
 							<div class="text-right text-xs">
-								<span class="text-slate dark:text-pebble">{t('categories.balanceLabel')}: </span>
-								<span
-									class="font-mono font-bold {fCat.balance < 0
-										? 'text-alarm-red'
-										: 'text-forest-ink dark:text-linen-mist'}"
-								>
-									{formatRupiah(fCat.balance)}
-								</span>
-								{#if fCat.spent > 0}
-									<span class="ml-2 text-[11px] text-slate dark:text-pebble">
-										({t('categories.spentLabel', { amount: formatRupiah(fCat.spent) })})
+								{#if isNoIncome}
+									<span class="text-slate dark:text-pebble">
+										{t('categories.spentLabel', { amount: formatRupiah(fCat.spent) })}
 									</span>
+								{:else}
+									<span class="text-slate dark:text-pebble">{t('categories.balanceLabel')}: </span>
+									<span
+										class="font-mono font-bold {fCat.balance < 0
+											? 'text-alarm-red'
+											: 'text-forest-ink dark:text-linen-mist'}"
+									>
+										{formatRupiah(fCat.balance)}
+									</span>
+									{#if fCat.spent > 0}
+										<span class="ml-2 text-[11px] text-slate dark:text-pebble">
+											({t('categories.spentLabel', { amount: formatRupiah(fCat.spent) })})
+										</span>
+									{/if}
 								{/if}
 							</div>
 						</div>
@@ -717,7 +788,7 @@
 				class="sticky bottom-4 z-10 flex flex-col items-center justify-between gap-3 rounded-2xl border border-fog bg-paper/95 p-4 shadow-lg backdrop-blur sm:flex-row dark:border-dark-border dark:bg-dark-card/95"
 			>
 				<div>
-					{#if !isExactly100}
+					{#if !isNoIncome && !isExactly100}
 						<p class="text-xs font-semibold text-alarm-red">
 							{t('categories.validationExact100', { total: totalPercentage })}
 						</p>
@@ -727,7 +798,9 @@
 						</p>
 					{:else}
 						<p class="text-xs font-semibold text-forest-ink dark:text-lime-voltage">
-							{t('categories.validationReady')}
+							{isNoIncome
+								? t('categories.noIncomeValidationReady')
+								: t('categories.validationReady')}
 						</p>
 					{/if}
 				</div>
@@ -772,7 +845,7 @@
 				{t('categories.addModalTitle')}
 			</h3>
 			<p class="mt-1 text-xs text-slate dark:text-pebble">
-				{t('categories.addModalDesc')}
+				{isNoIncome ? t('categories.noIncomeAddModalDesc') : t('categories.addModalDesc')}
 			</p>
 
 			{#if addErrorMessage}
@@ -807,118 +880,120 @@
 					</div>
 				</div>
 
-				<div>
-					<label
-						for="new-cat-pct"
-						class="block text-xs font-semibold text-charcoal dark:text-linen-mist"
-					>
-						{t('categories.percentageAllocRequired')}
-					</label>
-					<div class="relative mt-1">
-						<input
-							id="new-cat-pct"
-							type="number"
-							min="1"
-							max="99"
-							inputmode="numeric"
-							bind:value={newCatPercentage}
-							class="w-full rounded-lg border border-fog bg-paper px-3 py-2 text-sm font-bold text-obsidian focus:border-forest-ink focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-paper"
-						/>
-						<span
-							class="pointer-events-none absolute top-2 right-3 text-xs text-slate dark:text-pebble"
-							>%</span
+				{#if !isNoIncome}
+					<div>
+						<label
+							for="new-cat-pct"
+							class="block text-xs font-semibold text-charcoal dark:text-linen-mist"
 						>
-					</div>
-					<span class="mt-1 block text-[11px] text-slate dark:text-pebble">
-						{t('categories.estimatedAlloc', {
-							amount: formatRupiah(
-								Math.round((data.period?.totalIncome ?? 0) * (newCatPercentage / 100))
-							)
-						})}
-					</span>
-				</div>
-
-				<div class="pt-1">
-					<label
-						class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal dark:text-linen-mist"
-					>
-						<input
-							type="checkbox"
-							bind:checked={newCatIsSavings}
-							class="h-4 w-4 rounded border-fog text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:text-lime-voltage"
-						/>
-						<span>{t('categories.isSavingsLabel')}</span>
-					</label>
-				</div>
-
-				<!-- Redistribution Mode for New Category -->
-				{#if categories.length > 0}
-					<div class="border-t border-fog pt-3 dark:border-dark-border">
-						<span class="block text-xs font-bold text-obsidian dark:text-paper">
-							{t('categories.reductionMethod')}
-						</span>
-						<div class="mt-2 flex items-center gap-4 text-xs font-semibold">
-							<label class="flex cursor-pointer items-center gap-1.5">
-								<input
-									type="radio"
-									name="addRedistributeMode"
-									value="auto"
-									bind:group={addReductionMode}
-									class="text-forest-ink focus:ring-forest-ink"
-								/>
-								<span>{t('categories.reductionAuto')}</span>
-							</label>
-							<label class="flex cursor-pointer items-center gap-1.5">
-								<input
-									type="radio"
-									name="addRedistributeMode"
-									value="manual"
-									bind:group={addReductionMode}
-									class="text-forest-ink focus:ring-forest-ink"
-								/>
-								<span>{t('categories.reductionManual')}</span>
-							</label>
-						</div>
-
-						{#if addReductionMode === 'manual'}
-							<div
-								class="mt-2.5 max-h-40 space-y-2 overflow-y-auto rounded-xl border border-fog bg-fog/20 p-3 dark:border-dark-border dark:bg-dark-surface/40"
+							{t('categories.percentageAllocRequired')}
+						</label>
+						<div class="relative mt-1">
+							<input
+								id="new-cat-pct"
+								type="number"
+								min="1"
+								max="99"
+								inputmode="numeric"
+								bind:value={newCatPercentage}
+								class="w-full rounded-lg border border-fog bg-paper px-3 py-2 text-sm font-bold text-obsidian focus:border-forest-ink focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-paper"
+							/>
+							<span
+								class="pointer-events-none absolute top-2 right-3 text-xs text-slate dark:text-pebble"
+								>%</span
 							>
-								{#each categories as c (c.id || c.name)}
-									{@const key = c.id || c.name}
-									<div class="flex items-center justify-between gap-3 text-xs">
-										<span class="font-medium text-obsidian dark:text-paper">
-											{c.name} ({c.percentage}%)
-										</span>
-										<div class="flex items-center gap-2">
-											<input
-												type="range"
-												min="0"
-												max={c.percentage - 0.5}
-												step="0.5"
-												bind:value={manualReductions[key]}
-												aria-label={c.name}
-												class="h-1.5 w-20 cursor-pointer accent-forest-ink dark:accent-lime-voltage"
-											/>
-											<div class="flex items-center gap-1">
-												<span class="text-alarm-red">-</span>
+						</div>
+						<span class="mt-1 block text-[11px] text-slate dark:text-pebble">
+							{t('categories.estimatedAlloc', {
+								amount: formatRupiah(
+									Math.round((data.period?.totalIncome ?? 0) * (newCatPercentage / 100))
+								)
+							})}
+						</span>
+					</div>
+
+					<div class="pt-1">
+						<label
+							class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal dark:text-linen-mist"
+						>
+							<input
+								type="checkbox"
+								bind:checked={newCatIsSavings}
+								class="h-4 w-4 rounded border-fog text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:text-lime-voltage"
+							/>
+							<span>{t('categories.isSavingsLabel')}</span>
+						</label>
+					</div>
+
+					<!-- Redistribution Mode for New Category -->
+					{#if categories.length > 0}
+						<div class="border-t border-fog pt-3 dark:border-dark-border">
+							<span class="block text-xs font-bold text-obsidian dark:text-paper">
+								{t('categories.reductionMethod')}
+							</span>
+							<div class="mt-2 flex items-center gap-4 text-xs font-semibold">
+								<label class="flex cursor-pointer items-center gap-1.5">
+									<input
+										type="radio"
+										name="addRedistributeMode"
+										value="auto"
+										bind:group={addReductionMode}
+										class="text-forest-ink focus:ring-forest-ink"
+									/>
+									<span>{t('categories.reductionAuto')}</span>
+								</label>
+								<label class="flex cursor-pointer items-center gap-1.5">
+									<input
+										type="radio"
+										name="addRedistributeMode"
+										value="manual"
+										bind:group={addReductionMode}
+										class="text-forest-ink focus:ring-forest-ink"
+									/>
+									<span>{t('categories.reductionManual')}</span>
+								</label>
+							</div>
+
+							{#if addReductionMode === 'manual'}
+								<div
+									class="mt-2.5 max-h-40 space-y-2 overflow-y-auto rounded-xl border border-fog bg-fog/20 p-3 dark:border-dark-border dark:bg-dark-surface/40"
+								>
+									{#each categories as c (c.id || c.name)}
+										{@const key = c.id || c.name}
+										<div class="flex items-center justify-between gap-3 text-xs">
+											<span class="font-medium text-obsidian dark:text-paper">
+												{c.name} ({c.percentage}%)
+											</span>
+											<div class="flex items-center gap-2">
 												<input
-													type="number"
+													type="range"
 													min="0"
 													max={c.percentage - 0.5}
 													step="0.5"
-													inputmode="decimal"
 													bind:value={manualReductions[key]}
-													class="w-16 rounded-lg border border-fog bg-paper px-2 py-1 text-right font-mono text-xs dark:border-dark-border dark:bg-dark-card"
+													aria-label={c.name}
+													class="h-1.5 w-20 cursor-pointer accent-forest-ink dark:accent-lime-voltage"
 												/>
-												<span class="text-slate dark:text-pebble">%</span>
+												<div class="flex items-center gap-1">
+													<span class="text-alarm-red">-</span>
+													<input
+														type="number"
+														min="0"
+														max={c.percentage - 0.5}
+														step="0.5"
+														inputmode="decimal"
+														bind:value={manualReductions[key]}
+														class="w-16 rounded-lg border border-fog bg-paper px-2 py-1 text-right font-mono text-xs dark:border-dark-border dark:bg-dark-card"
+													/>
+													<span class="text-slate dark:text-pebble">%</span>
+												</div>
 											</div>
 										</div>
-									</div>
-								{/each}
-							</div>
-						{/if}
-					</div>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
 				{/if}
 			</div>
 
@@ -953,10 +1028,12 @@
 			</div>
 
 			<p class="mt-2 text-xs leading-relaxed text-charcoal dark:text-pebble">
-				{t('categories.freezeModalDesc', {
-					name: candidateToFreeze.name,
-					percentage: candidateToFreeze.percentage
-				})}
+				{isNoIncome
+					? t('categories.noIncomeFreezeModalDesc', { name: candidateToFreeze.name })
+					: t('categories.freezeModalDesc', {
+							name: candidateToFreeze.name,
+							percentage: candidateToFreeze.percentage
+						})}
 			</p>
 
 			{#if freezeErrorMessage}
@@ -968,67 +1045,69 @@
 				</div>
 			{/if}
 
-			<div class="mt-4 space-y-3">
-				<div class="flex items-center gap-4 text-xs font-semibold">
-					<label class="flex cursor-pointer items-center gap-1.5">
-						<input
-							type="radio"
-							name="redistributeMode"
-							value="auto"
-							bind:group={freezeRedistributeMode}
-							class="text-forest-ink focus:ring-forest-ink"
-						/>
-						<span>{t('categories.redistributeAuto')}</span>
-					</label>
-					<label class="flex cursor-pointer items-center gap-1.5">
-						<input
-							type="radio"
-							name="redistributeMode"
-							value="manual"
-							bind:group={freezeRedistributeMode}
-							class="text-forest-ink focus:ring-forest-ink"
-						/>
-						<span>{t('categories.redistributeManual')}</span>
-					</label>
-				</div>
+			{#if !isNoIncome}
+				<div class="mt-4 space-y-3">
+					<div class="flex items-center gap-4 text-xs font-semibold">
+						<label class="flex cursor-pointer items-center gap-1.5">
+							<input
+								type="radio"
+								name="redistributeMode"
+								value="auto"
+								bind:group={freezeRedistributeMode}
+								class="text-forest-ink focus:ring-forest-ink"
+							/>
+							<span>{t('categories.redistributeAuto')}</span>
+						</label>
+						<label class="flex cursor-pointer items-center gap-1.5">
+							<input
+								type="radio"
+								name="redistributeMode"
+								value="manual"
+								bind:group={freezeRedistributeMode}
+								class="text-forest-ink focus:ring-forest-ink"
+							/>
+							<span>{t('categories.redistributeManual')}</span>
+						</label>
+					</div>
 
-				{#if freezeRedistributeMode === 'manual'}
-					<div
-						class="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-fog bg-fog/20 p-3 dark:border-dark-border dark:bg-dark-surface/40"
-					>
-						{#each categories.filter((c) => (c.id || c.name) !== (candidateToFreeze?.id || candidateToFreeze?.name)) as remCat (remCat.id || remCat.name)}
-							{@const key = remCat.id || remCat.name}
-							<div class="flex items-center justify-between gap-3 text-xs">
-								<span class="font-medium text-obsidian dark:text-paper">{remCat.name}</span>
-								<div class="flex items-center gap-2">
-									<input
-										type="range"
-										min="0"
-										max="100"
-										step="0.5"
-										bind:value={manualAllocations[key]}
-										aria-label={remCat.name}
-										class="h-1.5 w-20 cursor-pointer accent-forest-ink dark:accent-lime-voltage"
-									/>
-									<div class="flex items-center gap-1">
-										<span class="text-slate dark:text-pebble">+</span>
+					{#if freezeRedistributeMode === 'manual'}
+						<div
+							class="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-fog bg-fog/20 p-3 dark:border-dark-border dark:bg-dark-surface/40"
+						>
+							{#each categories.filter((c) => (c.id || c.name) !== (candidateToFreeze?.id || candidateToFreeze?.name)) as remCat (remCat.id || remCat.name)}
+								{@const key = remCat.id || remCat.name}
+								<div class="flex items-center justify-between gap-3 text-xs">
+									<span class="font-medium text-obsidian dark:text-paper">{remCat.name}</span>
+									<div class="flex items-center gap-2">
 										<input
-											type="number"
+											type="range"
 											min="0"
 											max="100"
 											step="0.5"
-											inputmode="decimal"
 											bind:value={manualAllocations[key]}
-											class="w-16 rounded-lg border border-fog bg-paper px-2 py-1 text-right font-mono text-xs dark:border-dark-border dark:bg-dark-card"
+											aria-label={remCat.name}
+											class="h-1.5 w-20 cursor-pointer accent-forest-ink dark:accent-lime-voltage"
 										/>
-										<span class="text-slate dark:text-pebble">%</span>
+										<div class="flex items-center gap-1">
+											<span class="text-slate dark:text-pebble">+</span>
+											<input
+												type="number"
+												min="0"
+												max="100"
+												step="0.5"
+												inputmode="decimal"
+												bind:value={manualAllocations[key]}
+												class="w-16 rounded-lg border border-fog bg-paper px-2 py-1 text-right font-mono text-xs dark:border-dark-border dark:bg-dark-card"
+											/>
+											<span class="text-slate dark:text-pebble">%</span>
+										</div>
 									</div>
 								</div>
-							</div>
-						{/each}
-					</div>
-				{/if}
-			</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
 
 			<div class="mt-6 flex items-center justify-end gap-2.5">
 				<Button

@@ -5,11 +5,11 @@ Aplikasi pencatat dan pengatur pengeluaran berdasarkan pemasukan bulanan. Memban
 ## Language
 
 **Periode Bulan (Monthly Period)**:
-Satu siklus budget yang dimulai dari Tanggal Gajian user hingga satu hari sebelum Tanggal Gajian bulan berikutnya. Setiap Periode Bulan berdiri sendiri — saldo tidak carry-over.
+Satu siklus budget yang dimulai dari Tanggal Gajian user hingga satu hari sebelum Tanggal Gajian bulan berikutnya (pada **Mode Tanpa Pemasukan**, dimulai dari tanggal 1 hingga hari terakhir bulan tersebut). Setiap Periode Bulan berdiri sendiri — saldo tidak carry-over.
 _Avoid_: Bulan kalender, billing cycle
 
 **Tanggal Gajian (Pay Date)**:
-Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah hingga sebelum Tanggal Gajian aktif berikutnya tiba (termasuk H-1) — penundaan berlaku mulai Periode Bulan berikutnya, baik hanya sekali (*one-time override*) maupun seterusnya, dengan memperpanjang Periode Bulan berjalan hingga H-1 Tanggal Gajian baru tanpa tumpang tindih maupun siklus mini. Lihat: `docs/adr/0016-pay-date-change-bridge-extension-and-timezone-consistency.md` dan `docs/adr/0017-pay-date-confirmation-gate-and-one-time-override.md`.
+Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25; pada **Mode Tanpa Pemasukan** terkunci otomatis di tanggal 1). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah hingga sebelum Tanggal Gajian aktif berikutnya tiba (termasuk H-1) — penundaan berlaku mulai Periode Bulan berikutnya, baik hanya sekali (*one-time override*) maupun seterusnya, dengan memperpanjang Periode Bulan berjalan hingga H-1 Tanggal Gajian baru tanpa tumpang tindih maupun siklus mini. Lihat: `docs/adr/0016-pay-date-change-bridge-extension-and-timezone-consistency.md` dan `docs/adr/0017-pay-date-confirmation-gate-and-one-time-override.md`.
 _Avoid_: Start date, cycle date
 
 **Sumber Pemasukan (Income Source)**:
@@ -20,8 +20,12 @@ _Avoid_: Salary, gaji (terlalu spesifik — tidak semua pemasukan berasal dari g
 Total dari semua Sumber Pemasukan. Menjadi basis perhitungan alokasi persentase ke setiap Kategori.
 _Avoid_: Total income, budget total
 
+**Mode Tanpa Pemasukan (No-Income Mode)**:
+Mode penggunaan aplikasi bagi **Pengguna** yang belum bekerja atau belum memiliki **Pemasukan Bulanan** (`income_mode = 'no_income'`). Pengguna tetap dapat membuat dan mengelola **Kategori** kustom (tanpa pembagian persentase 100%) serta mencatat **Pengeluaran** harian dengan reset otomatis setiap tanggal 1 tanpa modal pemblokir. Dapat berpindah dua arah ke/dari mode berpemasukan kapan saja (sebelum batas H-1 saat menurunkan ke tanpa pemasukan). Lihat: `docs/adr/0018-no-income-mode-and-bidirectional-transitions.md`.
+_Avoid_: Mode pengangguran, mode gratis, mode tamu
+
 **Konfirmasi Pemasukan Bulanan (Monthly Income Confirmation)**:
-Dialog pemblokir interaktif yang muncul pertama kali saat pengguna membuka aplikasi setelah Tanggal Gajian untuk memverifikasi atau memperbarui daftar Sumber Pemasukan pada Periode Bulan yang baru dimulai.
+Dialog pemblokir interaktif yang muncul pertama kali saat pengguna berpemasukan membuka aplikasi setelah Tanggal Gajian untuk memverifikasi atau memperbarui daftar Sumber Pemasukan pada Periode Bulan yang baru dimulai, atau beralih ke **Mode Tanpa Pemasukan**.
 _Avoid_: Popup gaji, konfirmasi salary, alert gajian
 
 **Konfirmasi Tanggal Gajian (Pay Date Confirmation)**:
@@ -29,11 +33,11 @@ Dialog pemblokir interaktif yang muncul sekali pada jendela H-3 hingga H-1 sebel
 _Avoid_: Popup tunda gaji, reminder gajian H-3, alert geser tanggal
 
 **Kategori (Category)**:
-Pos alokasi budget dengan nama dan persentase dari Pemasukan Bulanan. Jumlah persentase semua Kategori aktif harus selalu 100%. Setiap Kategori memiliki flag apakah termasuk Kategori Tabungan atau bukan.
+Pos alokasi budget dengan nama dan persentase dari Pemasukan Bulanan. Jumlah persentase semua Kategori aktif harus selalu 100% pada mode berpemasukan (pada **Mode Tanpa Pemasukan**, persentase disembunyikan dan disimpan `0`). Setiap Kategori memiliki flag apakah termasuk Kategori Tabungan atau bukan.
 _Avoid_: Pos, envelope, bucket
 
 **Kategori Tabungan (Savings Category)**:
-Kategori yang ditandai sebagai tabungan/investasi. Expense di Kategori Tabungan dianggap positif (semakin banyak terpakai = semakin baik, karena artinya uang ditabung/diinvestasi).
+Kategori yang ditandai sebagai tabungan/investasi. Expense di Kategori Tabungan dianggap positif (semakin banyak terpakai = semakin baik, karena artinya uang ditabung/diinvestasi). Nonaktif sementara pada antarmuka **Mode Tanpa Pemasukan**.
 _Avoid_: Investment category, saving bucket
 
 **Dibekukan (Frozen)**:

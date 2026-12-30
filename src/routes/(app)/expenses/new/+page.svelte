@@ -13,6 +13,7 @@
 	import { Alert02Icon } from '@hugeicons/core-free-icons';
 
 	let { data, form }: PageProps = $props();
+	const isNoIncome = $derived(data.period?.incomeMode === 'no_income');
 
 	// Calculator & Amount state
 	let expression = $state('');
@@ -38,9 +39,9 @@
 		data.allCategoriesWithBalance?.find((c) => c.id === selectedCategoryId)?.balance ?? 0
 	);
 
-	// Over budget calculation
+	// Over budget calculation (with_income only)
 	const isExceedingBudget = $derived(
-		selectedCategoryId !== '' && amount > 0 && isOverBudget(amount, categoryBalance)
+		!isNoIncome && selectedCategoryId !== '' && amount > 0 && isOverBudget(amount, categoryBalance)
 	);
 
 	// Validation check
@@ -54,7 +55,7 @@
 				{t('expenses.newTitle')}
 			</h1>
 			<p class="mt-1 text-xs text-slate sm:text-sm dark:text-pebble">
-				{t('expenses.newSubtitle')}
+				{isNoIncome ? t('expenses.noIncomeNewSubtitle') : t('expenses.newSubtitle')}
 			</p>
 		</div>
 		{#if data.period}
@@ -95,6 +96,7 @@
 			<Card variant="default" padding="md" class="space-y-4">
 				<!-- Category Grid Picker -->
 				<CategoryPicker
+					showBudget={!isNoIncome}
 					categories={data.categories.map((c) => {
 						const matched = data.allCategoriesWithBalance?.find((b) => b.id === c.id);
 						return {

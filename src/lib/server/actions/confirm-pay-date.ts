@@ -51,6 +51,15 @@ export async function confirmPayDateAction(event: RequestEvent) {
 		});
 	}
 
+	if (activePeriod.incomeMode === 'no_income') {
+		return fail(400, {
+			error:
+				locale === 'en'
+					? 'Pay Date Confirmation does not apply in No-Income Mode.'
+					: 'Konfirmasi Tanggal Gajian tidak berlaku pada Mode Tanpa Pemasukan.'
+		});
+	}
+
 	const [settings, pref] = await Promise.all([
 		getUserSettings(d1, locals.user.id).catch(() => null),
 		getNotificationPreference(d1, locals.user.id).catch(() => null)

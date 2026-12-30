@@ -1,4 +1,5 @@
 import { formatRupiah } from '#lib/validation/onboarding.js';
+import { isNoIncomeMode, type IncomeMode } from '#lib/validation/income-mode.js';
 
 export interface AiExpenseItem {
 	name: string;
@@ -18,6 +19,7 @@ export interface AiCategoryAggregate {
 }
 
 export interface AiAggregateData {
+	incomeMode?: IncomeMode;
 	totalIncome: number;
 	totalSpent: number;
 	remaining: number;
@@ -52,11 +54,59 @@ Aturan penting:
 - Wajib tutup dengan 1 saran atau nasihat finansial yang bijak dan taktis untuk periode berikutnya.
 - Pastikan paritas makna antara 'id' dan 'en' selaras secara alami.`;
 
+const SYSTEM_INSTRUCTION_NO_INCOME = `Kamu adalah asisten analisis keuangan pribadi yang santai, asyik, suportif, dan hangat (supportive financial bestie) untuk aplikasi Takerin.
+Pengguna ini sedang menggunakan Mode Tanpa Pemasukan (hanya mencatat pengeluaran bulanan yang reset setiap tanggal 1, tanpa alokasi persentase maupun target tabungan).
+Tugasmu adalah memberikan 2 hingga 4 kalimat frasa ringkas (panjang sekitar 50 hingga 80 kata per bahasa) yang mengomentari pola pengeluaran pengguna pada periode bulan yang baru saja selesai dalam DUA bahasa sekaligus: Bahasa Indonesia dan English.
+Format keluaran HARUS berupa objek JSON valid dengan struktur persis seperti ini:
+{
+  "id": "2-4 kalimat dalam Bahasa Indonesia santai & suportif (soroti kategori dominan atau pengeluaran berulang jika relevan, plus tips hemat ringan, 1-2 emoji)",
+  "en": "2-4 sentences in casual supportive English (highlight dominant categories or recurring expenses if relevant, plus practical thrifty advice, 1-2 emojis)"
+}
+
+Aturan penting:
+- Output HANYA berupa JSON murni, tanpa markdown formatting (tanpa codeblock \`\`\`json), tanpa pengantar ("Tentu", "Here is"), dan tanpa penutup.
+- Jangan sebutkan ID internal database.
+- JANGAN pernah menyebut persentase dari pemasukan, saldo minus, over-budget, gagal menabung, atau menyuruh membagi gaji — karena pengguna sedang dalam Mode Tanpa Pemasukan.
+- Apresiasi kebiasaan baik pengguna karena tetap rajin mencatat pengeluaran.
+- Jika ada daftar pengeluaran dominan atau berulang, singgung secara santai dan suportif tanpa menghakimi.
+- Wajib tutup dengan 1 saran atau tips hemat ringan yang realistis untuk bulan berikutnya.
+- Pastikan paritas makna antara 'id' dan 'en' selaras secara alami.`;
+
 /**
  * Formats aggregate financial metrics into a prompt for the AI model.
  * Includes curated top/recurring expense items with strict field sanitization (names & amounts only, no personal notes).
  */
 export function formatAggregatePrompt(data: AiAggregateData): string {
+	if (isNoIncomeMode(data.incomeMode)) {
+		const lines: string[] = [
+			'Berikut ringkasan agregat pengeluaran periode bulan (Mode Tanpa Pemasukan, reset tanggal 1) yang telah selesai:',
+			`- Total Pengeluaran: ${formatRupiah(data.totalSpent)}`,
+			'',
+			'Rincian Kategori Pengeluaran:'
+		];
+
+		for (const cat of data.categories) {
+			const frozenLabel = cat.status === 'frozen' ? ' [Dibekukan]' : '';
+			lines.push(`- ${cat.name}${frozenLabel}: Terpakai ${formatRupiah(cat.spent)}`);
+		}
+
+		if (data.topExpenses && data.topExpenses.length > 0) {
+			lines.push('', 'Daftar Pengeluaran Dominan & Berulang Bulan Ini:');
+			for (const exp of data.topExpenses) {
+				const catLabel = exp.categoryName ? ` [${exp.categoryName}]` : '';
+				const recurringLabel = exp.count && exp.count > 1 ? ` (muncul ${exp.count}x)` : '';
+				lines.push(`- ${exp.name}${catLabel}: Total ${formatRupiah(exp.amount)}${recurringLabel}`);
+			}
+		}
+
+		lines.push(
+			'',
+			'Berikan ringkasan 2-4 kalimat (sekitar 50-80 kata per bahasa) dengan gaya hangat dan suportif tentang pola pengeluaran, kategori paling dominan, serta ditutup 1 tips hemat praktis dalam format JSON {"id": "...", "en": "..."}. Jangan bahas saldo minus, over-budget, atau persentase pemasukan.'
+		);
+
+		return lines.join('\n');
+	}
+
 	const lines: string[] = [
 		'Berikut ringkasan agregat keuangan periode bulan yang telah selesai:',
 		`- Pemasukan Bulanan: ${formatRupiah(data.totalIncome)}`,
@@ -148,6 +198,9 @@ export async function callGroq(
 	modelOverride?: string
 ): Promise<string> {
 	const prompt = formatAggregatePrompt(data);
+	const systemInstruction = isNoIncomeMode(data.incomeMode)
+		? SYSTEM_INSTRUCTION_NO_INCOME
+		: SYSTEM_INSTRUCTION;
 	const modelsToTry = modelOverride ? [modelOverride, ...DEFAULT_GROQ_MODELS] : DEFAULT_GROQ_MODELS;
 	const uniqueModels = [...new Set(modelsToTry)];
 
@@ -163,7 +216,7 @@ export async function callGroq(
 				body: JSON.stringify({
 					model,
 					messages: [
-						{ role: 'system', content: SYSTEM_INSTRUCTION },
+						{ role: 'system', content: systemInstruction },
 						{ role: 'user', content: prompt }
 					],
 					temperature: 0.8,
@@ -213,6 +266,9 @@ export async function callGemini(
 	modelOverride?: string
 ): Promise<string> {
 	const prompt = formatAggregatePrompt(data);
+	const systemInstruction = isNoIncomeMode(data.incomeMode)
+		? SYSTEM_INSTRUCTION_NO_INCOME
+		: SYSTEM_INSTRUCTION;
 	const modelsToTry = modelOverride
 		? [modelOverride, ...DEFAULT_GEMINI_MODELS]
 		: DEFAULT_GEMINI_MODELS;
@@ -231,7 +287,7 @@ export async function callGemini(
 				},
 				body: JSON.stringify({
 					systemInstruction: {
-						parts: [{ text: SYSTEM_INSTRUCTION }]
+						parts: [{ text: systemInstruction }]
 					},
 					contents: [
 						{

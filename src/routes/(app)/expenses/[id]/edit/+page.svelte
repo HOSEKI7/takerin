@@ -14,6 +14,7 @@
 	import { Alert02Icon } from '@hugeicons/core-free-icons';
 
 	let { data, form }: PageProps = $props();
+	const isNoIncome = $derived(data.period?.incomeMode === 'no_income');
 
 	// Calculator & Amount state
 	// svelte-ignore state_referenced_locally
@@ -45,9 +46,12 @@
 		return cat.balance;
 	});
 
-	// Over-budget calculation
+	// Over-budget calculation (with_income only)
 	const isExceedingBudget = $derived(
-		selectedCategoryId !== '' && amount > 0 && isOverBudget(amount, selectedCategoryBalance)
+		!isNoIncome &&
+			selectedCategoryId !== '' &&
+			amount > 0 &&
+			isOverBudget(amount, selectedCategoryBalance)
 	);
 
 	// Validation check
@@ -101,6 +105,7 @@
 			<Card variant="default" padding="md" class="space-y-4">
 				<!-- Category Grid Picker -->
 				<CategoryPicker
+					showBudget={!isNoIncome}
 					categories={data.categories.map((c) => {
 						const matched = data.categoriesWithBalance?.find((b) => b.id === c.id);
 						return {

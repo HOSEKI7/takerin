@@ -23,6 +23,7 @@
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
+	const isNoIncome = $derived(data.period?.incomeMode === 'no_income');
 
 	let deleteCandidateId = $state<string | null>(null);
 	let isDeleting = $state(false);
@@ -106,18 +107,20 @@
 							>{formatRupiah(data.summary.totalSpent)}</span
 						>
 					</div>
-					<div
-						class="rounded-xl border border-fog bg-fog/40 px-3.5 py-2 dark:border-dark-border dark:bg-dark-card"
-					>
-						<span class="text-slate dark:text-pebble">{t('dashboard.remainingBudget')}: </span>
-						<span
-							class="font-extrabold tabular-nums {data.summary.remaining < 0
-								? 'text-alarm-red'
-								: 'text-forest-ink dark:text-lime-voltage'}"
+					{#if !isNoIncome}
+						<div
+							class="rounded-xl border border-fog bg-fog/40 px-3.5 py-2 dark:border-dark-border dark:bg-dark-card"
 						>
-							{formatRupiah(data.summary.remaining)}
-						</span>
-					</div>
+							<span class="text-slate dark:text-pebble">{t('dashboard.remainingBudget')}: </span>
+							<span
+								class="font-extrabold tabular-nums {data.summary.remaining < 0
+									? 'text-alarm-red'
+									: 'text-forest-ink dark:text-lime-voltage'}"
+							>
+								{formatRupiah(data.summary.remaining)}
+							</span>
+						</div>
+					{/if}
 				</div>
 			{/if}
 			<a href={resolve('/(app)/expenses/new')}>
@@ -165,7 +168,9 @@
 			<p class="mx-auto mt-2 max-w-md text-xs text-charcoal sm:text-sm dark:text-pebble">
 				{hasActiveNarrowingFilters
 					? t('expenses.noFilterResultsDesc')
-					: t('dashboard.noExpensesHelp')}
+					: isNoIncome
+						? t('dashboard.noIncomeNoExpensesHelp')
+						: t('dashboard.noExpensesHelp')}
 			</p>
 			<div class="mt-5 flex flex-wrap items-center justify-center gap-3">
 				{#if hasActiveNarrowingFilters}
@@ -197,11 +202,12 @@
 					<div class="pointer-events-none z-10 flex items-center justify-between gap-3">
 						<div class="flex min-w-0 items-center gap-2">
 							<div
-								class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md {exp.isSavings
+								class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md {!isNoIncome &&
+								exp.isSavings
 									? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
 									: 'bg-linen-mist text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
 							>
-								{#if exp.isSavings}
+								{#if !isNoIncome && exp.isSavings}
 									<HugeiconsIcon icon={PiggyBankIcon} size={13} />
 								{:else}
 									<HugeiconsIcon icon={Coins01Icon} size={13} />
@@ -210,7 +216,7 @@
 							<h2 class="truncate text-sm font-bold text-obsidian sm:text-base dark:text-paper">
 								{exp.name}
 							</h2>
-							{#if exp.isSavings}
+							{#if !isNoIncome && exp.isSavings}
 								<span
 									class="py-0.2 shrink-0 rounded-full bg-spruce/10 px-1.5 text-[10px] font-bold text-spruce dark:bg-spruce/30 dark:text-lime-voltage"
 								>

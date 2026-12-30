@@ -17,14 +17,17 @@
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
+	const isNoIncome = $derived(data.period?.incomeMode === 'no_income');
 
 	// In-place category expansion toggle (default: top 4)
 	const DEFAULT_VISIBLE_CATEGORIES = 4;
 	let showAllCategories = $state(false);
 
 	const sortedCategories = $derived(
-		[...(data.categories ?? [])].sort(
-			(a, b) => (b.allocation ?? 0) - (a.allocation ?? 0) || (b.spent ?? 0) - (a.spent ?? 0)
+		[...(data.categories ?? [])].sort((a, b) =>
+			isNoIncome
+				? (b.spent ?? 0) - (a.spent ?? 0) || a.name.localeCompare(b.name)
+				: (b.allocation ?? 0) - (a.allocation ?? 0) || (b.spent ?? 0) - (a.spent ?? 0)
 		)
 	);
 
@@ -41,7 +44,7 @@
 				{t('dashboard.welcome', { name: data.user?.name ?? t('common.user') })}
 			</h1>
 			<p class="mt-1 text-sm text-slate dark:text-pebble">
-				{t('dashboard.overviewSubtitle')}
+				{isNoIncome ? t('dashboard.noIncomeOverviewSubtitle') : t('dashboard.overviewSubtitle')}
 			</p>
 		</div>
 
@@ -70,8 +73,8 @@
 		{/if}
 	</div>
 
-	<!-- Warning Banner when total spent > 80% -->
-	{#if data.summary.isWarning80}
+	<!-- Warning Banner when total spent > 80% (with_income only) -->
+	{#if !isNoIncome && data.summary.isWarning80}
 		<div
 			role="alert"
 			data-testid="banner-warning-80"
@@ -112,6 +115,21 @@
 			</div>
 		</Card>
 	{:else}
+		{#if isNoIncome}
+			<div
+				data-testid="dashboard-no-income-banner"
+				class="mb-6 flex flex-col justify-between gap-2 rounded-xl border border-forest-ink/15 bg-linen-mist/40 px-4 py-3 text-xs text-forest-ink sm:flex-row sm:items-center dark:border-lime-voltage/25 dark:bg-spruce/25 dark:text-linen-mist"
+			>
+				<span>{t('dashboard.noIncomeBannerText')}</span>
+				<a
+					href={resolve('/(app)/incomes')}
+					class="shrink-0 font-bold underline underline-offset-4 hover:opacity-80 dark:text-lime-voltage"
+				>
+					{t('dashboard.noIncomeBannerCta')}
+				</a>
+			</div>
+		{/if}
+
 		<!-- HERO BALANCE CARD -->
 		<section aria-label={t('dashboard.sectionPeriodSummary')} class="mb-8">
 			<Card variant="default" padding="lg" class="shadow-sm">
@@ -122,10 +140,10 @@
 						<span
 							class="text-xs font-semibold tracking-wider text-slate uppercase dark:text-pebble"
 						>
-							{t('dashboard.periodTitle')}
+							{isNoIncome ? t('dashboard.noIncomePeriodLabel') : t('dashboard.periodTitle')}
 						</span>
 						<h2 class="text-base font-bold text-obsidian sm:text-lg dark:text-paper">
-							{t('dashboard.budgetSummary')}
+							{isNoIncome ? t('dashboard.noIncomeSummaryTitle') : t('dashboard.budgetSummary')}
 						</h2>
 					</div>
 					<div
@@ -133,9 +151,13 @@
 					>
 						<div class="flex items-center gap-1.5">
 							<span class="inline-block h-2 w-2 shrink-0 rounded-full bg-lime-voltage"></span>
-							<span>{t('dashboard.payDayPrefix', { day: data.period.payDay })}</span>
+							<span>
+								{isNoIncome
+									? t('incomeMode.resetDayOneLabel')
+									: t('dashboard.payDayPrefix', { day: data.period.payDay })}
+							</span>
 						</div>
-						{#if data.period.nextPayDateOverride}
+						{#if !isNoIncome && data.period.nextPayDateOverride}
 							<span
 								data-testid="dashboard-payday-override-notice"
 								class="text-[11px] font-medium text-forest-ink dark:text-lime-voltage"
@@ -148,67 +170,86 @@
 					</div>
 				</div>
 
-				<!-- Hero Balance & Usage Progress -->
+				<!-- Hero Balance / Total Expense -->
 				<div class="mt-4">
-					<span class="text-xs font-medium text-slate dark:text-pebble">
-						{t('dashboard.remainingBudget')}
-					</span>
-					<div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-						<p
-							data-testid="hero-remaining-balance"
-							class="text-3xl font-black tracking-tight sm:text-4xl {data.summary.remaining < 0
-								? 'text-alarm-red'
-								: 'text-forest-ink dark:text-lime-voltage'}"
-						>
-							{formatRupiah(data.summary.remaining)}
-						</p>
-						<span
-							class="text-xs font-bold {data.summary.isWarning80
-								? 'text-alarm-red'
-								: 'text-slate dark:text-pebble'}"
-						>
-							{data.summary.spentPercentage}% {t('dashboard.usageStatus')}
+					{#if isNoIncome}
+						<span class="text-xs font-medium text-slate dark:text-pebble">
+							{t('dashboard.noIncomeTotalSpentLabel')}
 						</span>
-					</div>
-
-					<div class="mt-3">
-						<ProgressBar
-							value={data.summary.totalSpent}
-							max={data.summary.totalIncome || 1}
-							variant={data.summary.isWarning80 ? 'danger' : 'lime'}
-						/>
-					</div>
-
-					<!-- Income & Spent Row Pills -->
-					<div
-						class="mt-4 grid grid-cols-2 gap-3 border-t border-fog/60 pt-3 dark:border-dark-border/60"
-					>
-						<div
-							class="rounded-xl border border-fog/80 bg-fog/30 p-3 dark:border-dark-border/60 dark:bg-dark-surface/50"
-						>
-							<span class="text-xs font-medium text-slate dark:text-pebble"
-								>{t('dashboard.totalIncome')}</span
-							>
+						<div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
 							<p
-								class="mt-1 font-mono text-sm font-extrabold text-forest-ink sm:text-base dark:text-paper"
-							>
-								{formatRupiah(data.summary.totalIncome)}
-							</p>
-						</div>
-
-						<div
-							class="rounded-xl border border-fog/80 bg-fog/30 p-3 dark:border-dark-border/60 dark:bg-dark-surface/50"
-						>
-							<span class="text-xs font-medium text-slate dark:text-pebble"
-								>{t('dashboard.totalSpent')}</span
-							>
-							<p
-								class="mt-1 font-mono text-sm font-extrabold text-obsidian sm:text-base dark:text-paper"
+								data-testid="hero-no-income-spent"
+								class="text-3xl font-black tracking-tight text-forest-ink tabular-nums sm:text-4xl dark:text-lime-voltage"
 							>
 								{formatRupiah(data.summary.totalSpent)}
 							</p>
+							<span
+								class="rounded-full bg-fog px-2.5 py-0.5 text-xs font-semibold text-slate dark:bg-dark-border dark:text-linen-mist"
+							>
+								{t('incomeMode.badgeNoIncome')}
+							</span>
 						</div>
-					</div>
+					{:else}
+						<span class="text-xs font-medium text-slate dark:text-pebble">
+							{t('dashboard.remainingBudget')}
+						</span>
+						<div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+							<p
+								data-testid="hero-remaining-balance"
+								class="text-3xl font-black tracking-tight sm:text-4xl {data.summary.remaining < 0
+									? 'text-alarm-red'
+									: 'text-forest-ink dark:text-lime-voltage'}"
+							>
+								{formatRupiah(data.summary.remaining)}
+							</p>
+							<span
+								class="text-xs font-bold {data.summary.isWarning80
+									? 'text-alarm-red'
+									: 'text-slate dark:text-pebble'}"
+							>
+								{data.summary.spentPercentage}% {t('dashboard.usageStatus')}
+							</span>
+						</div>
+
+						<div class="mt-3">
+							<ProgressBar
+								value={data.summary.totalSpent}
+								max={data.summary.totalIncome || 1}
+								variant={data.summary.isWarning80 ? 'danger' : 'lime'}
+							/>
+						</div>
+
+						<!-- Income & Spent Row Pills -->
+						<div
+							class="mt-4 grid grid-cols-2 gap-3 border-t border-fog/60 pt-3 dark:border-dark-border/60"
+						>
+							<div
+								class="rounded-xl border border-fog/80 bg-fog/30 p-3 dark:border-dark-border/60 dark:bg-dark-surface/50"
+							>
+								<span class="text-xs font-medium text-slate dark:text-pebble"
+									>{t('dashboard.totalIncome')}</span
+								>
+								<p
+									class="mt-1 font-mono text-sm font-extrabold text-forest-ink sm:text-base dark:text-paper"
+								>
+									{formatRupiah(data.summary.totalIncome)}
+								</p>
+							</div>
+
+							<div
+								class="rounded-xl border border-fog/80 bg-fog/30 p-3 dark:border-dark-border/60 dark:bg-dark-surface/50"
+							>
+								<span class="text-xs font-medium text-slate dark:text-pebble"
+									>{t('dashboard.totalSpent')}</span
+								>
+								<p
+									class="mt-1 font-mono text-sm font-extrabold text-obsidian sm:text-base dark:text-paper"
+								>
+									{formatRupiah(data.summary.totalSpent)}
+								</p>
+							</div>
+						</div>
+					{/if}
 				</div>
 			</Card>
 		</section>
@@ -223,7 +264,7 @@
 							{t('dashboard.categoryBreakdown')}
 						</h2>
 						<p class="text-xs text-slate dark:text-pebble">
-							{t('dashboard.categoryHelp')}
+							{isNoIncome ? t('dashboard.noIncomeCategoryHelp') : t('dashboard.categoryHelp')}
 						</p>
 					</div>
 					<div class="flex items-center gap-2">
@@ -250,14 +291,15 @@
 					<div id="dashboard-categories-list" class="space-y-3">
 						{#each visibleCategories as cat (cat.id)}
 							<div
-								class="rounded-xl border p-3.5 transition-colors sm:p-4 {cat.isSavings
+								class="rounded-xl border p-3.5 transition-colors sm:p-4 {!isNoIncome &&
+								cat.isSavings
 									? 'border-spruce/30 bg-linen-mist/25 dark:border-lime-voltage/30 dark:bg-spruce/15'
 									: 'border-fog bg-paper dark:border-dark-border dark:bg-dark-card'}"
 							>
 								<!-- Category Header -->
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex items-center gap-2.5">
-										{#if cat.isSavings}
+										{#if !isNoIncome && cat.isSavings}
 											<div
 												class="flex h-8 w-8 items-center justify-center rounded-lg bg-spruce/10 text-spruce dark:bg-lime-voltage/20 dark:text-lime-voltage"
 											>
@@ -275,7 +317,7 @@
 												<h3 class="font-bold text-obsidian dark:text-paper">
 													{cat.name}
 												</h3>
-												{#if cat.isSavings}
+												{#if !isNoIncome && cat.isSavings}
 													<span
 														class="rounded-full bg-spruce/15 px-2 py-0.5 text-xs font-bold tracking-wide text-spruce dark:bg-lime-voltage/25 dark:text-lime-voltage"
 													>
@@ -291,18 +333,29 @@
 													</span>
 												{/if}
 											</div>
-											<span class="text-xs text-slate dark:text-pebble">
-												{t('dashboard.allocationLabel', {
-													amount: formatRupiah(cat.allocation),
-													percent: cat.percentage
-												})}
-											</span>
+											{#if !isNoIncome}
+												<span class="text-xs text-slate dark:text-pebble">
+													{t('dashboard.allocationLabel', {
+														amount: formatRupiah(cat.allocation),
+														percent: cat.percentage
+													})}
+												</span>
+											{/if}
 										</div>
 									</div>
 
 									<!-- Balance / Spent display -->
 									<div class="text-right">
-										{#if cat.isSavings}
+										{#if isNoIncome}
+											<span class="text-xs text-slate dark:text-pebble"
+												>{t('dashboard.noIncomeCategorySpentLabel')}</span
+											>
+											<p
+												class="font-mono text-sm font-black text-forest-ink sm:text-base dark:text-lime-voltage"
+											>
+												{formatRupiah(cat.spent)}
+											</p>
+										{:else if cat.isSavings}
 											<span class="text-xs text-slate dark:text-pebble"
 												>{t('dashboard.collected')}</span
 											>
@@ -326,46 +379,49 @@
 									</div>
 								</div>
 
-								<!-- Progress Bar per kategori -->
-								<div class="mt-3">
-									{#if cat.isSavings}
-										<!-- Visual treatment berbeda: progress = positif (terkumpul menuju target alokasi) -->
-										<ProgressBar value={cat.spent} max={cat.allocation || 1} variant="savings" />
-										<div
-											class="mt-1.5 flex items-center justify-between text-xs text-slate dark:text-pebble"
-										>
-											<span
-												>{t('dashboard.balanceLabel', {
-													amount: formatRupiah(cat.balance)
-												})}</span
+								{#if !isNoIncome}
+									<!-- Progress Bar per kategori -->
+									<div class="mt-3">
+										{#if cat.isSavings}
+											<!-- Visual treatment berbeda: progress = positif (terkumpul menuju target alokasi) -->
+											<ProgressBar value={cat.spent} max={cat.allocation || 1} variant="savings" />
+											<div
+												class="mt-1.5 flex items-center justify-between text-xs text-slate dark:text-pebble"
 											>
-											<span class="font-semibold text-spruce dark:text-lime-voltage">
-												{t('dashboard.targetAchieved', { percent: cat.spentPercentage })}
-											</span>
-										</div>
-									{:else}
-										<!-- Progress bar menampilkan saldo: belum ada expense -> saldo penuh (100% full) -->
-										<ProgressBar
-											value={cat.balance}
-											max={cat.allocation || 1}
-											variant={cat.remainingPercentage <= 20 ? 'danger' : 'lime'}
-										/>
-										<div
-											class="mt-1.5 flex items-center justify-between text-xs text-slate dark:text-pebble"
-										>
-											<span>{t('dashboard.spentLabel', { amount: formatRupiah(cat.spent) })}</span>
-											<span
-												class="font-semibold {cat.remainingPercentage <= 20
-													? 'font-bold text-alarm-red'
-													: 'text-slate dark:text-linen-mist'}"
+												<span
+													>{t('dashboard.balanceLabel', {
+														amount: formatRupiah(cat.balance)
+													})}</span
+												>
+												<span class="font-semibold text-spruce dark:text-lime-voltage">
+													{t('dashboard.targetAchieved', { percent: cat.spentPercentage })}
+												</span>
+											</div>
+										{:else}
+											<!-- Progress bar menampilkan saldo: belum ada expense -> saldo penuh (100% full) -->
+											<ProgressBar
+												value={cat.balance}
+												max={cat.allocation || 1}
+												variant={cat.remainingPercentage <= 20 ? 'danger' : 'lime'}
+											/>
+											<div
+												class="mt-1.5 flex items-center justify-between text-xs text-slate dark:text-pebble"
 											>
-												{t('dashboard.balanceRemainingPercent', {
-													percent: cat.remainingPercentage
-												})}
-											</span>
-										</div>
-									{/if}
-								</div>
+												<span>{t('dashboard.spentLabel', { amount: formatRupiah(cat.spent) })}</span
+												>
+												<span
+													class="font-semibold {cat.remainingPercentage <= 20
+														? 'font-bold text-alarm-red'
+														: 'text-slate dark:text-linen-mist'}"
+												>
+													{t('dashboard.balanceRemainingPercent', {
+														percent: cat.remainingPercentage
+													})}
+												</span>
+											</div>
+										{/if}
+									</div>
+								{/if}
 							</div>
 						{/each}
 
@@ -428,7 +484,7 @@
 								{t('dashboard.noExpenses')}
 							</h3>
 							<p class="mt-1 text-xs text-slate dark:text-pebble">
-								{t('dashboard.noExpensesHelp')}
+								{isNoIncome ? t('dashboard.noIncomeNoExpensesHelp') : t('dashboard.noExpensesHelp')}
 							</p>
 							<div class="mt-4">
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -474,10 +530,15 @@
 						{t('dashboard.aboutPeriod')}
 					</h3>
 					<p class="mt-1.5 text-xs leading-relaxed text-charcoal dark:text-linen-mist/80">
-						{t('dashboard.aboutPeriodDesc', {
-							startDate: formatDate(data.period.startDate, getLocale()),
-							endDate: formatDate(data.period.endDate, getLocale())
-						})}
+						{isNoIncome
+							? t('dashboard.noIncomeAboutPeriodDesc', {
+									startDate: formatDate(data.period.startDate, getLocale()),
+									endDate: formatDate(data.period.endDate, getLocale())
+								})
+							: t('dashboard.aboutPeriodDesc', {
+									startDate: formatDate(data.period.startDate, getLocale()),
+									endDate: formatDate(data.period.endDate, getLocale())
+								})}
 					</p>
 				</Card>
 			</section>

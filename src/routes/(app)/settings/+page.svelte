@@ -362,6 +362,9 @@
 	}
 
 	// 4. Pay Day Timing Rules & Transition Preview (ADR-0016 + ADR-0017)
+	const isNoIncome = $derived(
+		(data.activePeriod?.incomeMode ?? data.settings.incomeMode) === 'no_income'
+	);
 	// svelte-ignore state_referenced_locally
 	let newPayDay = $state(data.settings.payDay);
 	// svelte-ignore state_referenced_locally
@@ -385,7 +388,7 @@
 	let nextPayDateISO = $derived(savedTransition?.nextPeriodStartDate ?? '');
 	// ADR-0017: routine payDay editable up through H-1 (strictly before nextPayDateISO) outside active transition lock
 	let canChangePayDay = $derived(
-		Boolean(nextPayDateISO && todayISO < nextPayDateISO && !isInTransitionLock)
+		Boolean(!isNoIncome && nextPayDateISO && todayISO < nextPayDateISO && !isInTransitionLock)
 	);
 	let livePayDayPreview = $derived.by(() => {
 		if (!data.activePeriod || !canChangePayDay) return null;
@@ -1158,126 +1161,160 @@
 				<div
 					class="rounded-lg border border-fog bg-fog/50 p-4 dark:border-dark-border dark:bg-dark-card"
 				>
-					<div class="flex items-start justify-between gap-4">
-						<div>
-							<div class="flex items-center gap-2">
-								<HugeiconsIcon
-									icon={Calendar01Icon}
-									size={18}
-									class="text-forest-ink dark:text-lime-voltage"
-								/>
-								<h3 class="text-sm font-bold text-obsidian dark:text-paper">
-									{t('settings.payDayLabel')}
-								</h3>
+					{#if isNoIncome}
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+							<div class="space-y-1">
+								<div class="flex items-center gap-2">
+									<HugeiconsIcon
+										icon={Calendar01Icon}
+										size={18}
+										class="text-forest-ink dark:text-lime-voltage"
+									/>
+									<h3 class="text-sm font-bold text-obsidian dark:text-paper">
+										{t('settings.noIncomePayDayTitle')}
+									</h3>
+								</div>
+								<p class="text-xs leading-relaxed text-slate dark:text-pebble">
+									{t('settings.noIncomePayDayDesc')}
+								</p>
+								<a
+									href={resolve('/(app)/incomes')}
+									class="inline-block pt-1 text-xs font-bold text-forest-ink underline underline-offset-4 hover:opacity-80 dark:text-lime-voltage"
+								>
+									{t('settings.noIncomePayDayCta')}
+								</a>
 							</div>
-							<p class="mt-1 text-xs text-slate dark:text-pebble">
-								{t('settings.payDayHint', {
-									start: data.activePeriod
-										? formatDate(data.activePeriod.startDate, getLocale())
-										: '-',
-									end: data.activePeriod ? formatDate(data.activePeriod.endDate, getLocale()) : '-',
-									day: activePayDay
-								})}
-							</p>
-						</div>
-
-						<span
-							class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {canChangePayDay
-								? savedTransition?.hasScheduledPayDayChange
-									? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
-									: 'bg-linen-mist text-forest-ink dark:bg-spruce dark:text-lime-voltage'
-								: 'bg-alarm-red/10 text-alarm-red'}"
-						>
-							{#if isInTransitionLock}
-								{t('settings.payDayTransitionLocked')}
-							{:else if !canChangePayDay}
-								{t('settings.payDayLocked')}
-							{:else if savedTransition?.hasScheduledPayDayChange}
-								{t('settings.payDayPendingBadge', { day: data.settings.payDay })}
-							{:else}
-								{t('settings.payDayEditable')}
-							{/if}
-						</span>
-					</div>
-
-					{#if savedTransition?.hasScheduledPayDayChange && !savedTransition?.isOneTimeOverride}
-						<div
-							data-testid="payday-pending-notice"
-							class="mt-3 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
-						>
-							{#if savedTransition.isExtended}
-								{t('settings.payDayTransitionActiveNotice', {
-									newDay: data.settings.payDay,
-									end: formatDate(savedTransition.effectiveEndDate, getLocale()),
-									nextStart: formatDate(savedTransition.nextPeriodStartDate, getLocale())
-								})}
-							{:else}
-								{t('settings.payDayPendingNotice', {
-									activeDay: activePayDay,
-									newDay: data.settings.payDay,
-									end: formatDate(savedTransition.effectiveEndDate, getLocale()),
-									nextStart: formatDate(savedTransition.nextPeriodStartDate, getLocale())
-								})}
-							{/if}
-						</div>
-					{/if}
-
-					<div class="mt-4 max-w-xs">
-						<Input
-							id="settings-pay-day"
-							name="payDay"
-							type="number"
-							min="1"
-							max="31"
-							label={t('settings.payDayLabel')}
-							bind:value={newPayDay}
-							disabled={!canChangePayDay}
-						/>
-					</div>
-
-					{#if livePayDayPreview}
-						<p
-							data-testid="payday-live-preview"
-							class="mt-2 rounded-lg border border-forest-ink/20 bg-linen-mist/60 px-3 py-2 text-xs text-forest-ink dark:border-lime-voltage/30 dark:bg-spruce/60 dark:text-lime-voltage"
-						>
-							{#if livePayDayPreview.hasScheduledPayDayChange}
-								{t('settings.payDayLivePreview', {
-									day: Number(newPayDay),
-									end: formatDate(livePayDayPreview.effectiveEndDate, getLocale()),
-									nextStart: formatDate(livePayDayPreview.nextPeriodStartDate, getLocale())
-								})}
-							{:else}
-								{t('settings.payDayLivePreviewRevert', {
-									day: activePayDay,
-									end: formatDate(livePayDayPreview.effectiveEndDate, getLocale()),
-									nextStart: formatDate(livePayDayPreview.nextPeriodStartDate, getLocale())
-								})}
-							{/if}
-						</p>
-					{/if}
-
-					{#if isInTransitionLock}
-						<div class="mt-3 flex items-center gap-2 text-xs font-medium text-alarm-red">
-							<HugeiconsIcon icon={Alert02Icon} size={14} class="shrink-0" />
-							<span>
-								{t('settings.payDayTransitionLockedHelp', {
-									nextStart: savedTransition
-										? formatDate(savedTransition.nextPeriodStartDate, getLocale())
-										: '-'
-								})}
-							</span>
-						</div>
-					{:else if !canChangePayDay}
-						<div class="mt-3 flex items-center gap-2 text-xs font-medium text-alarm-red">
-							<HugeiconsIcon icon={Alert02Icon} size={14} class="shrink-0" />
-							<span>
-								{t('settings.payDayLockedHelp')}
+							<span
+								data-testid="settings-no-income-badge"
+								class="shrink-0 self-start rounded-full bg-linen-mist px-2.5 py-0.5 text-xs font-semibold text-forest-ink dark:bg-spruce dark:text-lime-voltage"
+							>
+								{t('incomeMode.resetDayOneBadge')}
 							</span>
 						</div>
 					{:else}
-						<p class="mt-2 text-[11px] text-slate dark:text-pebble">
-							{t('settings.payDayHelp')}
-						</p>
+						<div class="flex items-start justify-between gap-4">
+							<div>
+								<div class="flex items-center gap-2">
+									<HugeiconsIcon
+										icon={Calendar01Icon}
+										size={18}
+										class="text-forest-ink dark:text-lime-voltage"
+									/>
+									<h3 class="text-sm font-bold text-obsidian dark:text-paper">
+										{t('settings.payDayLabel')}
+									</h3>
+								</div>
+								<p class="mt-1 text-xs text-slate dark:text-pebble">
+									{t('settings.payDayHint', {
+										start: data.activePeriod
+											? formatDate(data.activePeriod.startDate, getLocale())
+											: '-',
+										end: data.activePeriod
+											? formatDate(data.activePeriod.endDate, getLocale())
+											: '-',
+										day: activePayDay
+									})}
+								</p>
+							</div>
+
+							<span
+								class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {canChangePayDay
+									? savedTransition?.hasScheduledPayDayChange
+										? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+										: 'bg-linen-mist text-forest-ink dark:bg-spruce dark:text-lime-voltage'
+									: 'bg-alarm-red/10 text-alarm-red'}"
+							>
+								{#if isInTransitionLock}
+									{t('settings.payDayTransitionLocked')}
+								{:else if !canChangePayDay}
+									{t('settings.payDayLocked')}
+								{:else if savedTransition?.hasScheduledPayDayChange}
+									{t('settings.payDayPendingBadge', { day: data.settings.payDay })}
+								{:else}
+									{t('settings.payDayEditable')}
+								{/if}
+							</span>
+						</div>
+
+						{#if savedTransition?.hasScheduledPayDayChange && !savedTransition?.isOneTimeOverride}
+							<div
+								data-testid="payday-pending-notice"
+								class="mt-3 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+							>
+								{#if savedTransition.isExtended}
+									{t('settings.payDayTransitionActiveNotice', {
+										newDay: data.settings.payDay,
+										end: formatDate(savedTransition.effectiveEndDate, getLocale()),
+										nextStart: formatDate(savedTransition.nextPeriodStartDate, getLocale())
+									})}
+								{:else}
+									{t('settings.payDayPendingNotice', {
+										activeDay: activePayDay,
+										newDay: data.settings.payDay,
+										end: formatDate(savedTransition.effectiveEndDate, getLocale()),
+										nextStart: formatDate(savedTransition.nextPeriodStartDate, getLocale())
+									})}
+								{/if}
+							</div>
+						{/if}
+
+						<div class="mt-4 max-w-xs">
+							<Input
+								id="settings-pay-day"
+								name="payDay"
+								type="number"
+								min="1"
+								max="31"
+								label={t('settings.payDayLabel')}
+								bind:value={newPayDay}
+								disabled={!canChangePayDay}
+							/>
+						</div>
+
+						{#if livePayDayPreview}
+							<p
+								data-testid="payday-live-preview"
+								class="mt-2 rounded-lg border border-forest-ink/20 bg-linen-mist/60 px-3 py-2 text-xs text-forest-ink dark:border-lime-voltage/30 dark:bg-spruce/60 dark:text-lime-voltage"
+							>
+								{#if livePayDayPreview.hasScheduledPayDayChange}
+									{t('settings.payDayLivePreview', {
+										day: Number(newPayDay),
+										end: formatDate(livePayDayPreview.effectiveEndDate, getLocale()),
+										nextStart: formatDate(livePayDayPreview.nextPeriodStartDate, getLocale())
+									})}
+								{:else}
+									{t('settings.payDayLivePreviewRevert', {
+										day: activePayDay,
+										end: formatDate(livePayDayPreview.effectiveEndDate, getLocale()),
+										nextStart: formatDate(livePayDayPreview.nextPeriodStartDate, getLocale())
+									})}
+								{/if}
+							</p>
+						{/if}
+
+						{#if isInTransitionLock}
+							<div class="mt-3 flex items-center gap-2 text-xs font-medium text-alarm-red">
+								<HugeiconsIcon icon={Alert02Icon} size={14} class="shrink-0" />
+								<span>
+									{t('settings.payDayTransitionLockedHelp', {
+										nextStart: savedTransition
+											? formatDate(savedTransition.nextPeriodStartDate, getLocale())
+											: '-'
+									})}
+								</span>
+							</div>
+						{:else if !canChangePayDay}
+							<div class="mt-3 flex items-center gap-2 text-xs font-medium text-alarm-red">
+								<HugeiconsIcon icon={Alert02Icon} size={14} class="shrink-0" />
+								<span>
+									{t('settings.payDayLockedHelp')}
+								</span>
+							</div>
+						{:else}
+							<p class="mt-2 text-[11px] text-slate dark:text-pebble">
+								{t('settings.payDayHelp')}
+							</p>
+						{/if}
 					{/if}
 				</div>
 
@@ -1342,6 +1379,7 @@
 				initialPreferences={data.notificationPreferences}
 				initialSubscriptions={data.pushSubscriptions}
 				vapidPublicKey={data.vapidPublicKey}
+				incomeMode={data.activePeriod?.incomeMode ?? data.settings.incomeMode}
 			/>
 		{/if}
 

@@ -34,6 +34,7 @@ declare global {
 				userAgent?: string | null;
 			} | null;
 			activePeriod?: import('#lib/server/db/schema.js').MonthlyPeriod | null;
+			periodTransitioned?: boolean;
 		}
 		// interface PageData {}
 		// interface PageState {}

@@ -27,6 +27,7 @@
 	} from '@hugeicons/core-free-icons';
 
 	let { data }: PageProps = $props();
+	const isNoIncome = $derived(data.period.incomeMode === 'no_income');
 
 	const periodExpenses = $derived(data.expenses ?? []);
 	const totalExpensesCount = $derived(data.totalCount ?? periodExpenses.length);
@@ -145,14 +146,23 @@
 	<!-- Period Header -->
 	<div class="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
 		<div>
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center gap-2">
 				<span
 					class="rounded-full bg-fog px-2.5 py-0.5 text-xs font-semibold text-slate dark:bg-spruce/40 dark:text-linen-mist"
 				>
 					{t('history.periodCompleted')}
 				</span>
+				{#if isNoIncome}
+					<span
+						class="rounded-full bg-linen-mist px-2.5 py-0.5 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+					>
+						{t('incomeMode.badgeNoIncome')}
+					</span>
+				{/if}
 				<span class="text-xs text-slate dark:text-pebble">
-					{t('dashboard.payDayPrefix', { day: data.period.payDay })}
+					{isNoIncome
+						? t('incomeMode.resetDayOneBadge')
+						: t('dashboard.payDayPrefix', { day: data.period.payDay })}
 				</span>
 			</div>
 			<h1 class="mt-1 text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
@@ -231,143 +241,183 @@
 	</div>
 
 	<!-- High-Level Financial Summary Cards -->
-	<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-		<Card class="p-4 sm:p-5">
-			<div class="flex items-center gap-3">
-				<div
-					class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
-				>
-					<HugeiconsIcon icon={Wallet01Icon} class="h-5 w-5" />
-				</div>
-				<div>
-					<p class="text-xs font-semibold text-slate dark:text-pebble">
-						{t('dashboard.totalIncome')}
-					</p>
-					<p class="text-lg font-extrabold text-obsidian sm:text-xl dark:text-paper">
-						{formatRupiah(data.summary.totalIncome)}
-					</p>
-				</div>
-			</div>
-		</Card>
-
-		<Card class="p-4 sm:p-5">
-			<div class="flex items-center gap-3">
-				<div
-					class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
-				>
-					<HugeiconsIcon icon={Coins01Icon} class="h-5 w-5" />
-				</div>
-				<div>
-					<p class="text-xs font-semibold text-slate dark:text-pebble">
-						{t('dashboard.totalSpent')}
-					</p>
-					<p class="text-lg font-extrabold text-obsidian sm:text-xl dark:text-paper">
-						{formatRupiah(data.summary.totalSpent)}
-						<span class="text-xs font-semibold text-slate dark:text-pebble">
-							({data.summary.spentPercentage}%)
-						</span>
-					</p>
-				</div>
-			</div>
-		</Card>
-
-		<Card class="p-4 sm:p-5">
-			<div class="flex items-center gap-3">
-				<div
-					class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
-				>
-					<HugeiconsIcon icon={PiggyBankIcon} class="h-5 w-5" />
-				</div>
-				<div>
-					<p class="text-xs font-semibold text-slate dark:text-pebble">
-						{t('dashboard.remainingBudget')}
-					</p>
-					<p
-						class={`text-lg font-extrabold sm:text-xl ${
-							data.summary.remaining >= 0
-								? 'text-forest-ink dark:text-lime-voltage'
-								: 'text-alarm-red'
-						}`}
+	{#if isNoIncome}
+		<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<Card class="p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
 					>
-						{formatRupiah(data.summary.remaining)}
-					</p>
+						<HugeiconsIcon icon={Coins01Icon} class="h-5 w-5" />
+					</div>
+					<div>
+						<p class="text-xs font-semibold text-slate dark:text-pebble">
+							{t('dashboard.totalSpent')}
+						</p>
+						<p class="text-lg font-extrabold text-forest-ink sm:text-xl dark:text-lime-voltage">
+							{formatRupiah(data.summary.totalSpent)}
+						</p>
+					</div>
 				</div>
-			</div>
-		</Card>
-	</div>
+			</Card>
 
-	<!-- Income Sources Breakdown Section -->
-	<div class="mb-8">
-		<div class="mb-4">
-			<h2 class="text-lg font-bold text-obsidian sm:text-xl dark:text-paper">
-				{t('history.incomeBreakdown')}
-			</h2>
-			<p class="text-xs text-slate dark:text-pebble">
-				{t('history.incomeBreakdownSubtitle')}
-			</p>
+			<Card class="p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
+					>
+						<HugeiconsIcon icon={Wallet01Icon} class="h-5 w-5" />
+					</div>
+					<div>
+						<p class="text-xs font-semibold text-slate dark:text-pebble">
+							{t('history.noIncomeCategoriesCountLabel')}
+						</p>
+						<p class="text-lg font-extrabold text-obsidian sm:text-xl dark:text-paper">
+							{t('dashboard.categoriesCount', { count: data.categories.length })}
+						</p>
+					</div>
+				</div>
+			</Card>
+		</div>
+	{:else}
+		<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+			<Card class="p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
+					>
+						<HugeiconsIcon icon={Wallet01Icon} class="h-5 w-5" />
+					</div>
+					<div>
+						<p class="text-xs font-semibold text-slate dark:text-pebble">
+							{t('dashboard.totalIncome')}
+						</p>
+						<p class="text-lg font-extrabold text-obsidian sm:text-xl dark:text-paper">
+							{formatRupiah(data.summary.totalIncome)}
+						</p>
+					</div>
+				</div>
+			</Card>
+
+			<Card class="p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
+					>
+						<HugeiconsIcon icon={Coins01Icon} class="h-5 w-5" />
+					</div>
+					<div>
+						<p class="text-xs font-semibold text-slate dark:text-pebble">
+							{t('dashboard.totalSpent')}
+						</p>
+						<p class="text-lg font-extrabold text-obsidian sm:text-xl dark:text-paper">
+							{formatRupiah(data.summary.totalSpent)}
+							<span class="text-xs font-semibold text-slate dark:text-pebble">
+								({data.summary.spentPercentage}%)
+							</span>
+						</p>
+					</div>
+				</div>
+			</Card>
+
+			<Card class="p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-fog text-forest-ink dark:bg-spruce/40 dark:text-lime-voltage"
+					>
+						<HugeiconsIcon icon={PiggyBankIcon} class="h-5 w-5" />
+					</div>
+					<div>
+						<p class="text-xs font-semibold text-slate dark:text-pebble">
+							{t('dashboard.remainingBudget')}
+						</p>
+						<p
+							class={`text-lg font-extrabold sm:text-xl ${
+								data.summary.remaining >= 0
+									? 'text-forest-ink dark:text-lime-voltage'
+									: 'text-alarm-red'
+							}`}
+						>
+							{formatRupiah(data.summary.remaining)}
+						</p>
+					</div>
+				</div>
+			</Card>
 		</div>
 
-		<Card variant="default" class="p-5 sm:p-6">
-			<div
-				class="mb-4 flex items-center justify-between border-b border-fog pb-4 dark:border-dark-border"
-			>
-				<div class="flex items-center gap-2.5">
-					<div
-						class="flex h-8 w-8 items-center justify-center rounded-lg bg-lime-voltage/20 text-forest-ink dark:text-lime-voltage"
-					>
-						<HugeiconsIcon icon={Coins01Icon} class="h-4 w-4" />
-					</div>
-					<span class="text-sm font-bold text-obsidian dark:text-paper">
-						{t('incomes.sourcesSectionTitle')}
-					</span>
-				</div>
-				<Badge variant="neutral" class="text-xs">
-					{t('incomes.totalSourcesCount', { count: data.incomeSources?.length ?? 0 })}
-				</Badge>
+		<!-- Income Sources Breakdown Section -->
+		<div class="mb-8">
+			<div class="mb-4">
+				<h2 class="text-lg font-bold text-obsidian sm:text-xl dark:text-paper">
+					{t('history.incomeBreakdown')}
+				</h2>
+				<p class="text-xs text-slate dark:text-pebble">
+					{t('history.incomeBreakdownSubtitle')}
+				</p>
 			</div>
 
-			{#if !data.incomeSources || data.incomeSources.length === 0}
-				<p class="py-6 text-center text-sm text-slate dark:text-pebble">
-					{t('history.noIncomeSources')}
-				</p>
-			{:else}
-				<ul class="divide-y divide-fog/60 dark:divide-dark-border/60">
-					{#each data.incomeSources as source, index (source.id ?? index)}
-						<li class="flex items-center justify-between py-3.5 first:pt-0 last:pb-0">
-							<div class="flex items-center gap-3">
-								<div
-									class="flex h-8 w-8 items-center justify-center rounded-lg bg-fog text-slate dark:bg-dark-surface dark:text-pebble"
-								>
-									<HugeiconsIcon icon={Coins01Icon} class="h-4 w-4" />
+			<Card variant="default" class="p-5 sm:p-6">
+				<div
+					class="mb-4 flex items-center justify-between border-b border-fog pb-4 dark:border-dark-border"
+				>
+					<div class="flex items-center gap-2.5">
+						<div
+							class="flex h-8 w-8 items-center justify-center rounded-lg bg-lime-voltage/20 text-forest-ink dark:text-lime-voltage"
+						>
+							<HugeiconsIcon icon={Coins01Icon} class="h-4 w-4" />
+						</div>
+						<span class="text-sm font-bold text-obsidian dark:text-paper">
+							{t('incomes.sourcesSectionTitle')}
+						</span>
+					</div>
+					<Badge variant="neutral" class="text-xs">
+						{t('incomes.totalSourcesCount', { count: data.incomeSources?.length ?? 0 })}
+					</Badge>
+				</div>
+
+				{#if !data.incomeSources || data.incomeSources.length === 0}
+					<p class="py-6 text-center text-sm text-slate dark:text-pebble">
+						{t('history.noIncomeSources')}
+					</p>
+				{:else}
+					<ul class="divide-y divide-fog/60 dark:divide-dark-border/60">
+						{#each data.incomeSources as source, index (source.id ?? index)}
+							<li class="flex items-center justify-between py-3.5 first:pt-0 last:pb-0">
+								<div class="flex items-center gap-3">
+									<div
+										class="flex h-8 w-8 items-center justify-center rounded-lg bg-fog text-slate dark:bg-dark-surface dark:text-pebble"
+									>
+										<HugeiconsIcon icon={Coins01Icon} class="h-4 w-4" />
+									</div>
+									<div>
+										<p class="font-medium text-obsidian dark:text-paper">
+											{source.name}
+										</p>
+										<p class="text-xs text-slate dark:text-pebble">
+											{t('incomes.sourceItem', { index: index + 1 })}
+										</p>
+									</div>
 								</div>
-								<div>
-									<p class="font-medium text-obsidian dark:text-paper">
-										{source.name}
-									</p>
-									<p class="text-xs text-slate dark:text-pebble">
-										{t('incomes.sourceItem', { index: index + 1 })}
-									</p>
+								<div class="text-right">
+									<span
+										class="font-heading text-base font-bold text-forest-ink dark:text-lime-voltage"
+									>
+										{formatRupiah(source.amount)}
+									</span>
 								</div>
-							</div>
-							<div class="text-right">
-								<span
-									class="font-heading text-base font-bold text-forest-ink dark:text-lime-voltage"
-								>
-									{formatRupiah(source.amount)}
-								</span>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</Card>
-	</div>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</Card>
+		</div>
+	{/if}
 
 	<!-- Category Breakdown Section -->
 	<div class="mb-8">
 		<div class="mb-4">
 			<h2 class="text-lg font-bold text-obsidian sm:text-xl dark:text-paper">
-				{t('history.categoryBreakdown')}
+				{isNoIncome ? t('history.noIncomeCategoryBreakdown') : t('history.categoryBreakdown')}
 			</h2>
 			<p class="text-xs text-slate dark:text-pebble">
 				{t('history.summaryTitle')}
@@ -395,7 +445,7 @@
 									>
 										{cat.name}
 									</h3>
-									{#if cat.isSavings}
+									{#if !isNoIncome && cat.isSavings}
 										<span
 											class="flex items-center gap-1 rounded-full bg-lime-voltage/20 px-2 py-0.5 text-[10px] font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
 										>
@@ -411,26 +461,39 @@
 										</span>
 									{/if}
 								</div>
-								<p class="mt-0.5 text-xs text-slate dark:text-pebble">
-									{t('dashboard.allocationLabel', {
-										amount: formatRupiah(cat.allocation),
-										percent: cat.percentage
-									})}
-								</p>
+								{#if !isNoIncome}
+									<p class="mt-0.5 text-xs text-slate dark:text-pebble">
+										{t('dashboard.allocationLabel', {
+											amount: formatRupiah(cat.allocation),
+											percent: cat.percentage
+										})}
+									</p>
+								{/if}
 							</div>
 
 							<div class="flex items-center gap-2.5">
 								<div class="text-right">
-									<p class="text-xs font-semibold text-slate dark:text-pebble">
-										{t('dashboard.balanceRemaining')}
-									</p>
-									<p
-										class={`text-sm font-bold ${
-											cat.balance >= 0 ? 'text-forest-ink dark:text-lime-voltage' : 'text-alarm-red'
-										}`}
-									>
-										{formatRupiah(cat.balance)}
-									</p>
+									{#if isNoIncome}
+										<p class="text-xs font-semibold text-slate dark:text-pebble">
+											{t('dashboard.noIncomeCategorySpentLabel')}
+										</p>
+										<p class="text-sm font-bold text-forest-ink dark:text-lime-voltage">
+											{formatRupiah(cat.spent)}
+										</p>
+									{:else}
+										<p class="text-xs font-semibold text-slate dark:text-pebble">
+											{t('dashboard.balanceRemaining')}
+										</p>
+										<p
+											class={`text-sm font-bold ${
+												cat.balance >= 0
+													? 'text-forest-ink dark:text-lime-voltage'
+													: 'text-alarm-red'
+											}`}
+										>
+											{formatRupiah(cat.balance)}
+										</p>
+									{/if}
 								</div>
 								<div
 									class="text-slate transition-transform group-hover:translate-x-0.5 group-hover:text-forest-ink dark:text-pebble dark:group-hover:text-lime-voltage"
@@ -440,24 +503,26 @@
 							</div>
 						</div>
 
-						<div class="mt-4">
-							<div class="mb-1.5 flex justify-between text-xs font-semibold">
-								<span class="text-slate dark:text-pebble">
-									{t('dashboard.spentLabel', { amount: formatRupiah(cat.spent) })}
-								</span>
-								<span
-									class={cat.spentPercentage > 100
-										? 'font-bold text-alarm-red'
-										: 'text-slate dark:text-pebble'}
-								>
-									{cat.spentPercentage}%
-								</span>
+						{#if !isNoIncome}
+							<div class="mt-4">
+								<div class="mb-1.5 flex justify-between text-xs font-semibold">
+									<span class="text-slate dark:text-pebble">
+										{t('dashboard.spentLabel', { amount: formatRupiah(cat.spent) })}
+									</span>
+									<span
+										class={cat.spentPercentage > 100
+											? 'font-bold text-alarm-red'
+											: 'text-slate dark:text-pebble'}
+									>
+										{cat.spentPercentage}%
+									</span>
+								</div>
+								<ProgressBar
+									value={Math.min(100, cat.spentPercentage)}
+									color={cat.spentPercentage > 100 ? 'alarm' : cat.isSavings ? 'spruce' : 'forest'}
+								/>
 							</div>
-							<ProgressBar
-								value={Math.min(100, cat.spentPercentage)}
-								color={cat.spentPercentage > 100 ? 'alarm' : cat.isSavings ? 'spruce' : 'forest'}
-							/>
-						</div>
+						{/if}
 					</Card>
 				</a>
 			{/each}
@@ -540,11 +605,12 @@
 						<div class="flex items-center justify-between gap-3">
 							<div class="flex min-w-0 items-center gap-2">
 								<div
-									class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md {exp.isSavings
+									class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md {!isNoIncome &&
+									exp.isSavings
 										? 'bg-spruce/15 text-spruce dark:bg-spruce/40 dark:text-lime-voltage'
 										: 'bg-linen-mist text-forest-ink dark:bg-dark-surface dark:text-lime-voltage'}"
 								>
-									{#if exp.isSavings}
+									{#if !isNoIncome && exp.isSavings}
 										<HugeiconsIcon icon={PiggyBankIcon} size={13} />
 									{:else}
 										<HugeiconsIcon icon={Coins01Icon} size={13} />
@@ -553,7 +619,7 @@
 								<h3 class="truncate text-sm font-bold text-obsidian sm:text-base dark:text-paper">
 									{exp.name}
 								</h3>
-								{#if exp.isSavings}
+								{#if !isNoIncome && exp.isSavings}
 									<span
 										class="py-0.2 shrink-0 rounded-full bg-spruce/10 px-1.5 text-[10px] font-bold text-spruce dark:bg-spruce/30 dark:text-lime-voltage"
 									>

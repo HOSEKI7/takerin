@@ -43,6 +43,7 @@ describe('Categories Route Server Logic (Seam 3)', () => {
 				endDate: '2026-11-20',
 				payDay: 21,
 				totalIncome: 10000000,
+				incomeMode: 'with_income',
 				status: 'active'
 			},
 			activeCategories: [
@@ -232,8 +233,12 @@ describe('Categories Page UI & Stepper Controls (Issue #64)', () => {
 		// Semantic bilingual aria-labels and rounded-full pill buttons
 		expect(html).toContain('aria-label="Kurangi 1% alokasi untuk Kebutuhan"');
 		expect(html).toContain('aria-label="Tambah 1% alokasi untuk Kebutuhan"');
-		expect(html).toMatch(/<button[^>]*aria-label="Kurangi 1% alokasi untuk Kebutuhan"[^>]*rounded-full/);
-		expect(html).toMatch(/<button[^>]*aria-label="Tambah 1% alokasi untuk Kebutuhan"[^>]*rounded-full/);
+		expect(html).toMatch(
+			/<button[^>]*aria-label="Kurangi 1% alokasi untuk Kebutuhan"[^>]*rounded-full/
+		);
+		expect(html).toMatch(
+			/<button[^>]*aria-label="Tambah 1% alokasi untuk Kebutuhan"[^>]*rounded-full/
+		);
 	});
 
 	it('disables [-] stepper button when category percentage is at minimum (1%)', () => {

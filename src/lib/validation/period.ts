@@ -14,6 +14,7 @@ export interface PeriodWindowInput {
 	startDate: string;
 	endDate: string;
 	payDay: number;
+	incomeMode?: 'with_income' | 'no_income';
 	incomeConfirmedAt?: Date | string | null;
 	nextPayDateOverride?: string | null;
 	payDateConfirmedFor?: string | null;
@@ -324,7 +325,9 @@ export function evaluatePayDateConfirmationGate(
 	routinePayDay: number,
 	todayISO: string
 ): PayDateConfirmationGateState | null {
-	if (!activePeriod || !isValidISODate(todayISO)) return null;
+	if (!activePeriod || activePeriod.incomeMode === 'no_income' || !isValidISODate(todayISO)) {
+		return null;
+	}
 
 	const preview = previewPayDayTransition(activePeriod, routinePayDay, todayISO);
 	const daysUntilPayDate = diffDaysISO(preview.nextPeriodStartDate, todayISO);

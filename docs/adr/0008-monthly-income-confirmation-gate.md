@@ -35,3 +35,4 @@ Sebelumnya, transisi ke Periode Bulan baru terjadi secara otomatis di latar bela
 
 * **Positif**: Menjamin integritas data anggaran pengguna selalu sinkron dengan kondisi pemasukan riil di setiap awal siklus gajian. Friksi diminimalkan melalui pre-filled input dan aksi satu klik.
 * **Trade-off Antarmuka**: Mengharuskan pengguna mengambil keputusan interaksi sebelum dapat melihat dashboard atau mencatat pengeluaran di hari gajian.
+* **Pembaruan Terkait**: Diperluas dengan opsi *"Belum mempunyai pemasukan?"* untuk beralih ke **Mode Tanpa Pemasukan** pada [ADR-0018](./0018-no-income-mode-and-bidirectional-transitions.md).

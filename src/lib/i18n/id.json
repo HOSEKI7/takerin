@@ -319,7 +319,43 @@
 				"payDaySet": "Gajian Diset",
 				"incomeAdded": "Pemasukan Masuk",
 				"categories100": "Kategori 100%"
+			},
+			"noIncome": {
+				"resetBadge": "Reset Tgl 1",
+				"totalExpenseLabel": "Total Pengeluaran Bulan Ini",
+				"sampleCategory": "Makan & Minum",
+				"slide1Title": "Dashboard Pengeluaran Bersih",
+				"slide1Desc": "Pantau total Pengeluaran bulan ini dan rincian per Kategori dengan rapi — tanpa angka minus yang membingungkan.",
+				"everyFirst": "Tiap Tanggal 1",
+				"aiQuote": "\"Keren! Kamu konsisten mencatat Pengeluaran bulan ini. Pengeluaran terbesar ada di Makan & Minum — yuk coba masak sendiri 2x seminggu supaya makin hemat!\"",
+				"slide3Title": "Tips Hemat AI & Riwayat Bulanan",
+				"slide3Desc": "Setiap tanggal 1, catatan bulan sebelumnya tersimpan rapi di Riwayat lengkap dengan analisis AI yang suportif.",
+				"badgeReset": "Reset Tgl 1",
+				"badgeCategories": "Kategori Bebas",
+				"badgeUpgrade": "Bisa Tambah Pemasukan",
+				"slide4Title": "Siap Mencatat!",
+				"slide4Desc": "Mulai catat Pengeluaran harian Anda sekarang. Saat nanti sudah punya pemasukan, aktifkan kapan saja di menu Pemasukan!"
 			}
+		},
+		"noIncome": {
+			"optionTitle": "Belum mempunyai pemasukan",
+			"optionHelper": "Cocok jika Anda belum bekerja atau hanya ingin mencatat Pengeluaran bulanan tanpa membagi persentase anggaran. Jika Anda memiliki uang saku/kiriman rutin yang ingin dibagi persentasenya, tetap masukkan sebagai Sumber Pemasukan.",
+			"progress1": "Langkah 1 dari 2: Mode Tanpa Pemasukan",
+			"progress2": "Langkah 2 dari 2: Atur Kategori Pengeluaran",
+			"step1Badge": "Langkah 1: Mode Tanpa Pemasukan",
+			"step1Title": "Catat Pengeluaran Tanpa Batas Persentase",
+			"step1Desc": "Anda tetap dapat memakai Takerin dengan bebas untuk mengatur Kategori dan mencatat Pengeluaran harian tanpa harus mengisi Pemasukan Bulanan.",
+			"howItWorksTitle": "Cara kerja Mode Tanpa Pemasukan",
+			"howItWorks1": "Anda cukup membuat dan mengubah nama Kategori sesuai kebutuhan, tanpa pembagian persentase 100%.",
+			"howItWorks2": "Periode Bulan pertama Anda berlangsung {{start}} s/d {{end}}, lalu otomatis reset setiap tanggal 1 dan tersimpan di menu Riwayat.",
+			"howItWorks3": "Kapan saja Anda sudah memiliki pemasukan, Anda dapat mengaktifkannya kembali melalui menu Pemasukan.",
+			"nextToCategories": "Lanjut ke Atur Kategori",
+			"switchBackToWithIncome": "Saya sudah mempunyai pemasukan",
+			"step2Badge": "Langkah 2: Atur Kategori",
+			"step2Title": "Siapkan Kategori Pengeluaran Anda",
+			"step2Desc": "Tambah, ubah, atau hapus Kategori sesuai kebutuhan harian Anda. Tidak perlu mengisi persentase anggaran.",
+			"quickPresetsLabel": "Pilihan cepat nama Kategori:",
+			"defaultPresetBtn": "Standar Sederhana"
 		}
 	},
 	"dashboard": {
@@ -407,7 +443,17 @@
 		"accountPasswordLabel": "Password Akun",
 		"enterPasswordPlaceholder": "Masukkan password akun Anda",
 		"yesDisable": "Ya, Nonaktifkan",
-		"backupCodesTitle": "Kode Cadangan"
+		"backupCodesTitle": "Kode Cadangan",
+		"noIncomeBannerText": "Anda sedang dalam Mode Tanpa Pemasukan (reset otomatis setiap tanggal 1). Sudah mulai memiliki pemasukan?",
+		"noIncomeBannerCta": "Aktifkan sekarang →",
+		"noIncomePeriodLabel": "Periode Pengeluaran Aktif",
+		"noIncomeSummaryTitle": "Ringkasan Pengeluaran Bulan Ini",
+		"noIncomeTotalSpentLabel": "Total Pengeluaran Bulan Ini",
+		"noIncomeCategoryHelp": "Rincian Pengeluaran per Kategori selama Periode Bulan berjalan.",
+		"noIncomeCategorySpentLabel": "Total Terpakai",
+		"noIncomeAboutPeriodDesc": "Periode Bulan ini berlangsung dari {{startDate}} s/d {{endDate}} dalam Mode Tanpa Pemasukan. Catatan akan otomatis reset setiap tanggal 1 dan riwayat bulan lalu tersimpan di menu Riwayat.",
+		"noIncomeOverviewSubtitle": "Overview pencatatan Pengeluaran dan pengelolaan Kategori selama Periode Bulan aktif Anda.",
+		"noIncomeNoExpensesHelp": "Belum ada Pengeluaran yang dicatat pada Periode Bulan ini. Tekan Tambah Pengeluaran untuk mulai mencatat."
 	},
 	"expenses": {
 		"title": "Daftar Pengeluaran",
@@ -446,6 +492,7 @@
 		"newTitle": "Catat Pengeluaran Baru",
 		"newSubtitle": "Masukkan rincian pengeluaran Anda untuk langsung mengurangi saldo kategori terkait",
 		"editTitle": "Edit Pengeluaran",
+		"noIncomeNewSubtitle": "Masukkan rincian Pengeluaran Anda untuk dicatat ke Kategori pilihan.",
 		"editSubtitle": "Perbarui data catatan pengeluaran Anda",
 		"deleteConfirmTitle": "Hapus Pengeluaran",
 		"deleteConfirmDesc": "Apakah Anda yakin ingin menghapus pengeluaran ini? Saldo kategori akan dikembalikan.",
@@ -538,7 +585,12 @@
 		"underPercent": "Kurang {{percent}}%",
 		"sliderAria": "Geser persentase untuk {{name}}",
 		"stepDownAria": "Kurangi 1% alokasi untuk {{name}}",
-		"stepUpAria": "Tambah 1% alokasi untuk {{name}}"
+		"stepUpAria": "Tambah 1% alokasi untuk {{name}}",
+		"noIncomeSubtitle": "Kelola daftar Kategori Pengeluaran Anda sesuai kebutuhan tanpa pembagian persentase.",
+		"noIncomeSummaryDesc": "{{count}} Kategori aktif siap digunakan untuk mencatat Pengeluaran (reset setiap tanggal 1).",
+		"noIncomeAddModalDesc": "Tambahkan nama Kategori baru untuk mengelompokkan Pengeluaran Anda.",
+		"noIncomeFreezeModalDesc": "Kategori \"{{name}}\" akan dibekukan dan tidak bisa menerima Pengeluaran baru. Catatan Pengeluaran yang sudah ada tetap tampil dan Kategori ini otomatis hilang pada tanggal 1 bulan berikutnya.",
+		"noIncomeValidationReady": "✓ Daftar Kategori valid dan siap disimpan."
 	},
 	"history": {
 		"title": "Riwayat Periode Anggaran",
@@ -588,7 +640,10 @@
 		"periodExpensesTitle": "Daftar Pengeluaran Periode",
 		"periodExpensesSubtitle": "Telusuri seluruh catatan pengeluaran pada Periode Bulan ini (hanya lihat).",
 		"noPeriodExpensesTitle": "Belum Ada Pengeluaran Tercatat",
-		"noPeriodExpensesDesc": "Tidak ada catatan pengeluaran pada Periode Bulan ini."
+		"noPeriodExpensesDesc": "Tidak ada catatan pengeluaran pada Periode Bulan ini.",
+		"noIncomeCategoriesCountLabel": "Kategori Tercatat",
+		"noIncomeCategoryBreakdown": "Evaluasi Pengeluaran Kategori",
+		"noIncomeCategoryDetailSubtitle": "Riwayat catatan Pengeluaran Kategori pada Periode Bulan ini."
 	},
 	"settings": {
 		"title": "Pengaturan Akun & Profil",
@@ -704,7 +759,10 @@
 		"feedbackButton": "Beri Ulasan & Masukan",
 		"deleteAccountFailed": "Gagal menghapus akun. Silakan coba beberapa saat lagi.",
 		"deleteConfirmMismatch": "Teks konfirmasi tidak sesuai. Harap ketik \"HAPUS AKUN SAYA\" atau \"DELETE MY ACCOUNT\" dengan huruf kapital.",
-		"accountDeletedSuccess": "Akun dan seluruh data Anda telah berhasil dihapus permanen."
+		"accountDeletedSuccess": "Akun dan seluruh data Anda telah berhasil dihapus permanen.",
+		"noIncomePayDayTitle": "Siklus Periode Bulan (Mode Tanpa Pemasukan)",
+		"noIncomePayDayDesc": "Selama Anda berada dalam Mode Tanpa Pemasukan, Periode Bulan otomatis reset setiap tanggal 1. Tambahkan Sumber Pemasukan di menu Pemasukan untuk mengatur Tanggal Gajian khusus.",
+		"noIncomePayDayCta": "Buka menu Pemasukan →"
 	},
 	"admin": {
 		"title": "Panel Admin Takerin",
@@ -997,7 +1055,18 @@
 		"errorNameRequired": "Nama Sumber Pemasukan tidak boleh kosong.",
 		"errorNameTooLong": "Nama Sumber Pemasukan maksimal 100 karakter.",
 		"errorAmountInvalid": "Nominal Sumber Pemasukan harus berupa angka yang valid.",
-		"errorAmountPositive": "Nominal Sumber Pemasukan harus lebih besar dari 0."
+		"errorAmountPositive": "Nominal Sumber Pemasukan harus lebih besar dari 0.",
+		"noIncomeOptionLink": "Belum mempunyai pemasukan?",
+		"noIncomeBadge": "Konfirmasi Peralihan Mode",
+		"noIncomeTitle": "Beralih ke Mode Tanpa Pemasukan?",
+		"noIncomeSubtitle": "Anda tetap dapat mencatat Pengeluaran harian dan mengelola Kategori kustom tanpa harus mengisi Sumber Pemasukan.",
+		"noIncomeImpactHeading": "Perubahan yang akan berlaku:",
+		"noIncomeImpact1": "Periode Bulan akan otomatis reset setiap tanggal 1 tanpa modal pemblokir.",
+		"noIncomeImpact2": "Pembagian persentase anggaran, target Kategori Tabungan, dan Tanggal Gajian dinonaktifkan sementara.",
+		"noIncomeImpact3": "Kategori Anda tetap tersedia (tanpa persentase) dan seluruh riwayat sebelumnya tetap aman.",
+		"noIncomeImpact4": "Anda dapat menambahkan Sumber Pemasukan kembali kapan saja di menu Pemasukan.",
+		"noIncomeBack": "Kembali",
+		"noIncomeConfirmBtn": "Ya, Beralih Mode"
 	},
 	"payDateConfirmation": {
 		"badge": "H-{{days}} Tanggal Gajian",
@@ -1069,7 +1138,47 @@
 		"errorLocked": "Sumber Pemasukan tidak dapat diubah karena periode terkunci.",
 		"readOnlyCardTitle": "Ringkasan Sumber Pemasukan",
 		"readOnlyDescription": "Berikut rincian Sumber Pemasukan yang tercatat untuk periode ini.",
-		"emptySources": "Belum ada Sumber Pemasukan untuk periode ini."
+		"emptySources": "Belum ada Sumber Pemasukan untuk periode ini.",
+		"noIncomeSubtitle": "Saat ini Anda menggunakan Mode Tanpa Pemasukan. Aktifkan kembali kapan saja saat sudah memiliki penghasilan.",
+		"noIncomeCardTitle": "Mode Tanpa Pemasukan Sedang Aktif",
+		"noIncomeCardDesc": "Anda tetap dapat mengelola Kategori kustom dan mencatat Pengeluaran harian. Kapan pun Anda sudah memiliki gaji, freelance, atau kiriman rutin yang ingin dibagi persentasenya, aktifkan Mode Berpemasukan melalui panduan singkat di bawah ini.",
+		"noIncomeResetLabel": "Siklus Periode Bulan Saat Ini",
+		"noIncomeFlexibleLabel": "Data Lama Tetap Aman",
+		"noIncomeFlexibleDesc": "Riwayat bulan sebelumnya selalu tersimpan utuh saat Anda berpindah mode.",
+		"activateIncomeCta": "Saya Sudah Punya Pemasukan",
+		"bannerLockedNoIncomeTip": "Ingin beralih ke Mode Tanpa Pemasukan? Besok saat Konfirmasi Pemasukan Bulanan muncul, Anda dapat memilih opsi \"Belum mempunyai pemasukan\".",
+		"switchToNoIncome": {
+			"cardTitle": "Sedang tidak memiliki pemasukan?",
+			"cardDesc": "Beralih ke Mode Tanpa Pemasukan untuk terus mencatat Pengeluaran dengan reset otomatis setiap tanggal 1.",
+			"button": "Beralih ke Tanpa Pemasukan",
+			"modalTitle": "Beralih ke Mode Tanpa Pemasukan?",
+			"modalDesc": "Pastikan Anda memahami perubahan berikut sebelum melanjutkan:",
+			"periodSavedNote": "Periode Bulan saat ini ({{count}} Pengeluaran) akan ditutup dan disimpan utuh di menu Riwayat, lalu periode Tanpa Pemasukan baru dimulai hari ini hingga akhir bulan.",
+			"periodReplacedNote": "Karena belum ada Pengeluaran pada Periode Bulan ini, periode berjalan akan langsung dikonversi tanpa meninggalkan riwayat kosong.",
+			"confirmButton": "Ya, Beralih Mode"
+		},
+		"activateWizard": {
+			"stepBadge": "Langkah {{step}} dari {{total}}",
+			"step1Title": "Tentukan Tanggal Gajian Anda",
+			"step1Desc": "Pilih tanggal dimulainya siklus Periode Bulan baru setiap bulannya.",
+			"step2Title": "Isi Sumber Pemasukan Anda",
+			"step2Desc": "Tambahkan satu atau lebih Sumber Pemasukan bulanan yang akan dibagi ke Kategori.",
+			"step3Title": "Konfirmasi Kategori & Persentase",
+			"step3Desc": "Anda dapat memakai Kategori saat ini lalu mengisi persentasenya hingga tepat 100%, memilih Template Kategori, atau membuat kustom baru.",
+			"step4Title": "Ringkasan Perubahan",
+			"step4Desc": "Tinjau dampak peralihan ke Mode Berpemasukan sebelum menyimpan.",
+			"periodPreviewTitle": "Pratinjau Periode Bulan Pertama",
+			"periodPreviewRange": "Dimulai {{start}} s/d {{end}}, lalu siklus berikutnya dimulai setiap Tanggal Gajian.",
+			"presetExisting": "Pakai Kategori Saat Ini",
+			"presetCustom": "Kustom Baru",
+			"summaryNoticeTitle": "Hal yang akan terjadi setelah disimpan",
+			"summaryPeriodRange": "Periode Bulan baru berjalan {{start}} s/d {{end}} (Tanggal Gajian rutin tgl {{day}}).",
+			"summaryOldPeriodSaved": "Periode Tanpa Pemasukan saat ini ({{count}} Pengeluaran) ditutup hingga {{end}} dan tersimpan rapi di menu Riwayat.",
+			"summaryOldPeriodReplaced": "Karena belum ada Pengeluaran pada periode Tanpa Pemasukan saat ini, periode langsung dikonversi tanpa meninggalkan riwayat kosong.",
+			"summaryHMinusOneRule": "Sumber Pemasukan dapat diubah kapan saja hingga sebelum batas H-1 Tanggal Gajian berikutnya.",
+			"summaryCategoriesHeading": "Alokasi Kategori Baru",
+			"confirmButton": "Aktifkan Mode Berpemasukan"
+		}
 	},
 	"feedback": {
 		"title": "Beri Ulasan & Masukan",
@@ -1142,6 +1251,7 @@
 			"incomesSavedDesc": "Total Pemasukan Bulanan sekarang {{amount}}.",
 			"categoriesSavedTitle": "Kategori diperbarui",
 			"categoriesSavedDesc": "Alokasi Kategori aktif Periode Bulan ini berhasil disimpan.",
+			"categoriesNoIncomeSavedDesc": "Daftar Kategori aktif Periode Bulan ini berhasil disimpan.",
 			"profileSavedTitle": "Profil diperbarui",
 			"profileSavedDesc": "Nama tampilan Anda berhasil disimpan.",
 			"settingsSavedTitle": "Preferensi disimpan",
@@ -1162,7 +1272,15 @@
 			"pushTestSentTitle": "Notifikasi uji coba terkirim!",
 			"pushTestSentDesc": "Periksa panel notifikasi perangkat Anda.",
 			"deviceRemovedTitle": "Perangkat dihapus",
-			"deviceRemovedDesc": "Langganan notifikasi untuk perangkat tersebut telah dicabut."
+			"deviceRemovedDesc": "Langganan notifikasi untuk perangkat tersebut telah dicabut.",
+			"onboardingNoIncomeCompletedTitle": "Selamat datang di Takerin!",
+			"onboardingNoIncomeCompletedDesc": "Mode Tanpa Pemasukan sudah siap. Yuk mulai catat Pengeluaran harian Anda!",
+			"noIncomeRolloverTitle": "Periode Bulan baru dimulai",
+			"noIncomeRolloverDesc": "Bulan lalu sudah tersimpan di menu Riwayat. Selamat mencatat Pengeluaran bulan ini!",
+			"noIncomeSwitchedTitle": "Beralih ke Mode Tanpa Pemasukan",
+			"noIncomeSwitchedDesc": "Periode Bulan kini otomatis reset setiap tanggal 1. Anda dapat mengaktifkan pemasukan lagi kapan saja.",
+			"incomeActivatedTitle": "Mode Berpemasukan Aktif!",
+			"incomeActivatedDesc": "Pemasukan Bulanan {{amount}} dan alokasi Kategori Anda sudah siap digunakan."
 		},
 		"center": {
 			"bellAria": "Pusat Notifikasi ({{count}} belum dibaca)",
@@ -1282,7 +1400,8 @@
 			"timezoneDetectedHint": "Zona waktu perangkat terdeteksi: {{tz}}",
 			"savePrefsButton": "Simpan Preferensi Notifikasi",
 			"savingPrefsButton": "Menyimpan...",
-			"errorGeneric": "Terjadi kendala saat memproses pengaturan notifikasi. Silakan coba lagi."
+			"errorGeneric": "Terjadi kendala saat memproses pengaturan notifikasi. Silakan coba lagi.",
+			"noIncomePausedNote": "Pengingat Tanggal Gajian, penguncian H-1, pencapaian Kategori Tabungan, dan ambang batas Saldo Kategori dinonaktifkan sementara selama Mode Tanpa Pemasukan. Pengingat harian catat Pengeluaran dan zona waktu tetap aktif."
 		},
 		"errors": {
 			"unauthorized": "Anda harus masuk terlebih dahulu.",
@@ -1303,5 +1422,10 @@
 			"cronNotConfigured": "CRON_SECRET belum dikonfigurasi dengan panjang minimal 32 karakter pada server.",
 			"cronBatchFailed": "Gagal memproses batch pengingat notifikasi terjadwal."
 		}
+	},
+	"incomeMode": {
+		"badgeNoIncome": "Tanpa Pemasukan",
+		"resetDayOneBadge": "Reset tiap tgl 1",
+		"resetDayOneLabel": "Reset otomatis setiap tanggal 1"
 	}
 }

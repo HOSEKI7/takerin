@@ -19,6 +19,7 @@
 		NotificationPreferenceDTO,
 		PushSubscriptionItemDTO
 	} from '#lib/notifications/types.js';
+	import type { IncomeMode } from '#lib/validation/income-mode.js';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		AddSquareIcon,
@@ -40,9 +41,16 @@
 		initialPreferences: NotificationPreferenceDTO;
 		initialSubscriptions: PushSubscriptionItemDTO[];
 		vapidPublicKey: string | null;
+		incomeMode?: IncomeMode;
 	}
 
-	let { initialPreferences, initialSubscriptions, vapidPublicKey }: Props = $props();
+	let {
+		initialPreferences,
+		initialSubscriptions,
+		vapidPublicKey,
+		incomeMode = 'with_income'
+	}: Props = $props();
+	const isNoIncome = $derived(incomeMode === 'no_income');
 
 	let serverPrefs = $state<NotificationPreferenceDTO | null>(null);
 	let serverSubs = $state<PushSubscriptionItemDTO[] | null>(null);
@@ -372,15 +380,20 @@
 	label: string,
 	description: string,
 	checked: boolean,
-	onToggle: () => void
+	onToggle: () => void,
+	disabled = false
 )}
 	<div
-		class="flex items-start justify-between gap-4 rounded-[10px] border border-fog bg-fog/40 p-4 dark:border-dark-border dark:bg-dark-card/80"
+		class="flex items-start justify-between gap-4 rounded-[10px] border border-fog bg-fog/40 p-4 dark:border-dark-border dark:bg-dark-card/80 {disabled
+			? 'opacity-60'
+			: ''}"
 	>
 		<div class="min-w-0 flex-1">
 			<label
 				for={id}
-				class="block cursor-pointer text-sm font-semibold text-obsidian dark:text-paper"
+				class="block text-sm font-semibold text-obsidian dark:text-paper {disabled
+					? 'cursor-not-allowed'
+					: 'cursor-pointer'}"
 			>
 				{label}
 			</label>
@@ -394,8 +407,11 @@
 			type="button"
 			role="switch"
 			aria-checked={checked}
-			onclick={onToggle}
-			class="relative mt-0.5 inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none dark:focus-visible:ring-lime-voltage {checked
+			{disabled}
+			onclick={() => {
+				if (!disabled) onToggle();
+			}}
+			class="relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-forest-ink focus-visible:outline-none disabled:cursor-not-allowed dark:focus-visible:ring-lime-voltage {checked
 				? 'border-forest-ink bg-forest-ink dark:border-lime-voltage dark:bg-lime-voltage'
 				: 'border-pebble/60 bg-pebble/30 dark:border-dark-border dark:bg-dark-surface'}"
 		>
@@ -660,6 +676,20 @@
 			{t('notifications.settings.preferencesTitle')}
 		</h3>
 
+		{#if isNoIncome}
+			<div
+				data-testid="notification-no-income-note"
+				class="flex items-start gap-2.5 rounded-[10px] border border-forest-ink/15 bg-linen-mist/40 px-4 py-3 text-xs leading-relaxed text-forest-ink dark:border-lime-voltage/25 dark:bg-spruce/25 dark:text-linen-mist"
+			>
+				<HugeiconsIcon
+					icon={InformationCircleIcon}
+					size={16}
+					class="mt-0.5 shrink-0 text-forest-ink dark:text-lime-voltage"
+				/>
+				<span>{t('notifications.settings.noIncomePausedNote')}</span>
+			</div>
+		{/if}
+
 		<div class="space-y-3">
 			{@render toggleRow(
 				'pref-daily-reminder',
@@ -702,7 +732,8 @@
 				t('notifications.settings.paydayReminderLabel'),
 				t('notifications.settings.paydayReminderDesc'),
 				preferences.paydayReminder,
-				() => setDraftPref('paydayReminder', !preferences.paydayReminder)
+				() => setDraftPref('paydayReminder', !preferences.paydayReminder),
+				isNoIncome
 			)}
 
 			{@render toggleRow(
@@ -710,7 +741,8 @@
 				t('notifications.settings.lockReminderLabel'),
 				t('notifications.settings.lockReminderDesc'),
 				preferences.hMinusLockReminder,
-				() => setDraftPref('hMinusLockReminder', !preferences.hMinusLockReminder)
+				() => setDraftPref('hMinusLockReminder', !preferences.hMinusLockReminder),
+				isNoIncome
 			)}
 
 			{@render toggleRow(
@@ -718,12 +750,13 @@
 				t('notifications.settings.savingsMilestoneLabel'),
 				t('notifications.settings.savingsMilestoneDesc'),
 				preferences.savingsMilestoneEnabled,
-				() => setDraftPref('savingsMilestoneEnabled', !preferences.savingsMilestoneEnabled)
+				() => setDraftPref('savingsMilestoneEnabled', !preferences.savingsMilestoneEnabled),
+				isNoIncome
 			)}
 		</div>
 
 		<div class="grid gap-4 pt-2 sm:grid-cols-2">
-			<div>
+			<div class={isNoIncome ? 'opacity-60' : ''}>
 				<label
 					for="pref-budget-threshold"
 					class="block text-xs font-bold text-charcoal dark:text-linen-mist"
@@ -732,13 +765,14 @@
 				</label>
 				<select
 					id="pref-budget-threshold"
+					disabled={isNoIncome}
 					value={preferences.budgetAlertThreshold}
 					onchange={(e) =>
 						setDraftPref(
 							'budgetAlertThreshold',
 							Number(e.currentTarget.value) as BudgetAlertThresholdOption
 						)}
-					class="mt-1.5 w-full rounded-lg border border-pebble bg-paper px-3.5 py-2 text-xs text-obsidian transition focus:border-forest-ink focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-paper"
+					class="mt-1.5 w-full rounded-lg border border-pebble bg-paper px-3.5 py-2 text-xs text-obsidian transition focus:border-forest-ink focus:outline-none disabled:cursor-not-allowed dark:border-dark-border dark:bg-dark-surface dark:text-paper"
 				>
 					<option value={80}>{t('notifications.settings.threshold80')}</option>
 					<option value={75}>{t('notifications.settings.threshold75')}</option>

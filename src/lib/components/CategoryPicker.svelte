@@ -23,6 +23,7 @@
 	interface Props {
 		categories: CategoryOption[];
 		selectedId?: string;
+		showBudget?: boolean;
 		onSelect?: (id: string) => void;
 		class?: string;
 	}
@@ -30,6 +31,7 @@
 	let {
 		categories = [],
 		selectedId = $bindable(''),
+		showBudget = true,
 		onSelect,
 		class: className = ''
 	}: Props = $props();
@@ -104,7 +106,7 @@
 	>
 		{#each visibleCategories as cat (cat.id)}
 			{@const isSelected = selectedId === cat.id}
-			{@const icon = getCategoryIcon(cat.name, cat.isSavings)}
+			{@const icon = getCategoryIcon(cat.name, showBudget ? cat.isSavings : false)}
 
 			<button
 				type="button"
@@ -137,7 +139,7 @@
 						{cat.name}
 					</p>
 
-					{#if cat.balance !== undefined}
+					{#if showBudget && cat.balance !== undefined}
 						<p
 							class="mt-0.5 text-[11px] font-medium {cat.balance < 0
 								? 'font-bold text-alarm-red'
@@ -147,7 +149,7 @@
 						</p>
 					{/if}
 
-					{#if cat.isSavings}
+					{#if showBudget && cat.isSavings}
 						<span
 							class="py-0.2 mt-1 inline-block rounded-full bg-spruce/10 px-1.5 text-[10px] font-semibold text-spruce dark:bg-spruce/30 dark:text-lime-voltage"
 						>

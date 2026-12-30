@@ -319,7 +319,43 @@
 				"payDaySet": "Pay Date Set",
 				"incomeAdded": "Income Added",
 				"categories100": "Categories 100%"
+			},
+			"noIncome": {
+				"resetBadge": "Resets on 1st",
+				"totalExpenseLabel": "Total Expenses This Month",
+				"sampleCategory": "Food & Drinks",
+				"slide1Title": "Clean Expense Dashboard",
+				"slide1Desc": "Monitor your total Expenses this month and see breakdowns by Category — without confusing negative balances.",
+				"everyFirst": "Every 1st",
+				"aiQuote": "\"Nice consistency logging your Expenses this month! Food & Drinks led the chart — try cooking twice a week to stretch your budget further!\"",
+				"slide3Title": "AI Tips & Monthly History",
+				"slide3Desc": "On the 1st of each month, last month is neatly archived in History with supportive AI tips.",
+				"badgeReset": "Resets on 1st",
+				"badgeCategories": "Custom Categories",
+				"badgeUpgrade": "Add Income Anytime",
+				"slide4Title": "Ready to Track!",
+				"slide4Desc": "Start recording your daily Expenses now. Enable income budgeting anytime from the Income menu!"
 			}
+		},
+		"noIncome": {
+			"optionTitle": "I have no income yet",
+			"optionHelper": "Ideal if you are not working yet or only want to track monthly Expenses without percentage budgets. If you receive a regular allowance you want to allocate, enter it as an Income Source instead.",
+			"progress1": "Step 1 of 2: No-Income Mode",
+			"progress2": "Step 2 of 2: Set Up Expense Categories",
+			"step1Badge": "Step 1: No-Income Mode",
+			"step1Title": "Track Expenses Without Percentages",
+			"step1Desc": "You can still use Takerin freely to organize Categories and record daily Expenses without entering a Monthly Income.",
+			"howItWorksTitle": "How No-Income Mode works",
+			"howItWorks1": "Simply create and rename Categories as needed — no 100% percentage split required.",
+			"howItWorks2": "Your first Monthly Period runs {{start}} to {{end}}, then resets automatically on the 1st and is archived in History.",
+			"howItWorks3": "Whenever you start earning income, you can switch back anytime from the Income menu.",
+			"nextToCategories": "Continue to Categories",
+			"switchBackToWithIncome": "I already have an income",
+			"step2Badge": "Step 2: Set Up Categories",
+			"step2Title": "Set Up Your Expense Categories",
+			"step2Desc": "Add, rename, or remove Categories for your daily needs. No percentage allocation required.",
+			"quickPresetsLabel": "Quick Category name presets:",
+			"defaultPresetBtn": "Simple Defaults"
 		}
 	},
 	"dashboard": {
@@ -407,7 +443,17 @@
 		"accountPasswordLabel": "Account Password",
 		"enterPasswordPlaceholder": "Enter your account password",
 		"yesDisable": "Yes, Disable",
-		"backupCodesTitle": "Backup Codes"
+		"backupCodesTitle": "Backup Codes",
+		"noIncomeBannerText": "You are in No-Income Mode (resets automatically on the 1st). Started earning income?",
+		"noIncomeBannerCta": "Enable now →",
+		"noIncomePeriodLabel": "Active Expense Period",
+		"noIncomeSummaryTitle": "Monthly Expense Summary",
+		"noIncomeTotalSpentLabel": "Total Expenses This Month",
+		"noIncomeCategoryHelp": "Expense breakdown per Category during the active Monthly Period.",
+		"noIncomeCategorySpentLabel": "Total Recorded",
+		"noIncomeAboutPeriodDesc": "This Monthly Period runs from {{startDate}} to {{endDate}} in No-Income Mode. It resets automatically on the 1st and previous months are archived in History.",
+		"noIncomeOverviewSubtitle": "Overview of your active Monthly Period expense tracking and Categories.",
+		"noIncomeNoExpensesHelp": "No Expenses recorded in this Monthly Period yet. Tap Add Expense to start logging."
 	},
 	"expenses": {
 		"title": "Expenses",
@@ -446,6 +492,7 @@
 		"newTitle": "Record New Expense",
 		"newSubtitle": "Enter expense details to instantly deduct from the category balance",
 		"editTitle": "Edit Expense",
+		"noIncomeNewSubtitle": "Enter Expense details to record it under your chosen Category.",
 		"editSubtitle": "Update your expense record details",
 		"deleteConfirmTitle": "Delete Expense",
 		"deleteConfirmDesc": "Are you sure you want to delete this expense? Category balance will be restored.",
@@ -538,7 +585,12 @@
 		"underPercent": "Under by {{percent}}%",
 		"sliderAria": "Slide percentage for {{name}}",
 		"stepDownAria": "Decrease 1% allocation for {{name}}",
-		"stepUpAria": "Increase 1% allocation for {{name}}"
+		"stepUpAria": "Increase 1% allocation for {{name}}",
+		"noIncomeSubtitle": "Manage your Expense Categories freely without percentage allocations.",
+		"noIncomeSummaryDesc": "{{count}} active Categories ready to record Expenses (resets on the 1st).",
+		"noIncomeAddModalDesc": "Add a new Category name to organize your Expenses.",
+		"noIncomeFreezeModalDesc": "Category \"{{name}}\" will be frozen and cannot accept new Expenses. Existing Expenses stay visible and the Category disappears automatically on the 1st of next month.",
+		"noIncomeValidationReady": "✓ Category list is valid and ready to save."
 	},
 	"history": {
 		"title": "Budget Period History",
@@ -588,7 +640,10 @@
 		"periodExpensesTitle": "Period Expenses",
 		"periodExpensesSubtitle": "Browse all expense records from this Monthly Period (view-only).",
 		"noPeriodExpensesTitle": "No Expenses Recorded",
-		"noPeriodExpensesDesc": "No expense records were logged during this Monthly Period."
+		"noPeriodExpensesDesc": "No expense records were logged during this Monthly Period.",
+		"noIncomeCategoriesCountLabel": "Categories Recorded",
+		"noIncomeCategoryBreakdown": "Category Expense Summary",
+		"noIncomeCategoryDetailSubtitle": "History of Expense records for this Category in this Monthly Period."
 	},
 	"settings": {
 		"title": "Account & Profile Settings",
@@ -704,7 +759,10 @@
 		"feedbackButton": "Give Review & Feedback",
 		"deleteAccountFailed": "Failed to delete account. Please try again later.",
 		"deleteConfirmMismatch": "Confirmation text does not match. Please type \"HAPUS AKUN SAYA\" or \"DELETE MY ACCOUNT\" in capital letters.",
-		"accountDeletedSuccess": "Your account and all data have been permanently deleted."
+		"accountDeletedSuccess": "Your account and all data have been permanently deleted.",
+		"noIncomePayDayTitle": "Monthly Period Cycle (No-Income Mode)",
+		"noIncomePayDayDesc": "While you are in No-Income Mode, your Monthly Period resets automatically on the 1st. Add an Income Source in the Income menu to configure a custom Pay Date.",
+		"noIncomePayDayCta": "Go to Income menu →"
 	},
 	"admin": {
 		"title": "Takerin Admin Panel",
@@ -997,7 +1055,18 @@
 		"errorNameRequired": "Income source name cannot be empty.",
 		"errorNameTooLong": "Income source name cannot exceed 100 characters.",
 		"errorAmountInvalid": "Income amount must be a valid number.",
-		"errorAmountPositive": "Income amount must be greater than 0."
+		"errorAmountPositive": "Income amount must be greater than 0.",
+		"noIncomeOptionLink": "Have no income yet?",
+		"noIncomeBadge": "Mode Switch Confirmation",
+		"noIncomeTitle": "Switch to No-Income Mode?",
+		"noIncomeSubtitle": "You can keep tracking daily Expenses and managing custom Categories without entering an Income Source.",
+		"noIncomeImpactHeading": "What will change:",
+		"noIncomeImpact1": "Your Monthly Period resets automatically on the 1st with no blocking popup.",
+		"noIncomeImpact2": "Percentage budgets, Savings Category targets, and Pay Date are paused temporarily.",
+		"noIncomeImpact3": "Your Categories remain available (without percentages) and all past History stays safe.",
+		"noIncomeImpact4": "You can add Income Sources again anytime from the Income menu.",
+		"noIncomeBack": "Back",
+		"noIncomeConfirmBtn": "Yes, Switch Mode"
 	},
 	"payDateConfirmation": {
 		"badge": "H-{{days}} to Pay Date",
@@ -1069,7 +1138,47 @@
 		"errorLocked": "Income sources cannot be modified because the period is locked.",
 		"readOnlyCardTitle": "Income Sources Summary",
 		"readOnlyDescription": "Here are the recorded Income Sources for this period.",
-		"emptySources": "No income sources for this period yet."
+		"emptySources": "No income sources for this period yet.",
+		"noIncomeSubtitle": "You are currently using No-Income Mode. Enable income budgeting anytime once you earn income.",
+		"noIncomeCardTitle": "No-Income Mode Is Active",
+		"noIncomeCardDesc": "You can keep customizing Categories and recording daily Expenses. Whenever you start receiving a salary, freelance income, or regular allowance you want to allocate, activate income tracking using the guided wizard below.",
+		"noIncomeResetLabel": "Current Monthly Period Cycle",
+		"noIncomeFlexibleLabel": "Your History Stays Safe",
+		"noIncomeFlexibleDesc": "Previous months are always preserved intact when switching modes.",
+		"activateIncomeCta": "I Have Income Now",
+		"bannerLockedNoIncomeTip": "Want to switch to No-Income Mode? Tomorrow when Monthly Income Confirmation appears, choose \"I have no income yet\".",
+		"switchToNoIncome": {
+			"cardTitle": "No longer have an income?",
+			"cardDesc": "Switch to No-Income Mode to keep recording Expenses with an automatic reset on the 1st of each month.",
+			"button": "Switch to No-Income Mode",
+			"modalTitle": "Switch to No-Income Mode?",
+			"modalDesc": "Please review these changes before continuing:",
+			"periodSavedNote": "Your active Monthly Period ({{count}} Expenses) will be closed and archived intact in History, and a new No-Income Period will start today until month end.",
+			"periodReplacedNote": "Since this Monthly Period has no Expenses yet, it will be converted in place without leaving an empty history entry.",
+			"confirmButton": "Yes, Switch Mode"
+		},
+		"activateWizard": {
+			"stepBadge": "Step {{step}} of {{total}}",
+			"step1Title": "Choose Your Pay Date",
+			"step1Desc": "Select the day each new Monthly Period begins every month.",
+			"step2Title": "Add Your Income Sources",
+			"step2Desc": "Enter one or more monthly Income Sources to allocate across Categories.",
+			"step3Title": "Confirm Categories & Percentages",
+			"step3Desc": "Keep your existing Categories and assign percentages totaling 100%, pick a Category Template, or create custom ones.",
+			"step4Title": "Review Changes",
+			"step4Desc": "Preview how switching to income-tracking mode affects your Monthly Period before saving.",
+			"periodPreviewTitle": "First Monthly Period Preview",
+			"periodPreviewRange": "Runs {{start}} to {{end}}, then repeats on your chosen Pay Date each month.",
+			"presetExisting": "Keep Current Categories",
+			"presetCustom": "Start Custom",
+			"summaryNoticeTitle": "What happens after saving",
+			"summaryPeriodRange": "New Monthly Period runs {{start}} to {{end}} (routine Pay Date: day {{day}}).",
+			"summaryOldPeriodSaved": "Current No-Income Period ({{count}} Expenses) closes on {{end}} and is archived cleanly in History.",
+			"summaryOldPeriodReplaced": "Since the current No-Income Period has no Expenses yet, it is converted in place without leaving an empty history entry.",
+			"summaryHMinusOneRule": "Income Sources stay editable anytime before the H-1 cutoff of the next Pay Date.",
+			"summaryCategoriesHeading": "New Category Allocations",
+			"confirmButton": "Enable Income Mode"
+		}
 	},
 	"feedback": {
 		"title": "Give Review & Feedback",
@@ -1142,6 +1251,7 @@
 			"incomesSavedDesc": "Your Monthly Income is now {{amount}}.",
 			"categoriesSavedTitle": "Categories updated",
 			"categoriesSavedDesc": "Active Category allocations for this Monthly Period have been saved.",
+			"categoriesNoIncomeSavedDesc": "Active Categories for this Monthly Period have been saved.",
 			"profileSavedTitle": "Profile updated",
 			"profileSavedDesc": "Your display name has been saved.",
 			"settingsSavedTitle": "Preferences saved",
@@ -1162,7 +1272,15 @@
 			"pushTestSentTitle": "Test notification sent!",
 			"pushTestSentDesc": "Check your device notification tray.",
 			"deviceRemovedTitle": "Device disconnected",
-			"deviceRemovedDesc": "Push subscription for that device has been removed."
+			"deviceRemovedDesc": "Push subscription for that device has been removed.",
+			"onboardingNoIncomeCompletedTitle": "Welcome to Takerin!",
+			"onboardingNoIncomeCompletedDesc": "No-Income Mode is ready. Start recording your daily Expenses!",
+			"noIncomeRolloverTitle": "New Monthly Period started",
+			"noIncomeRolloverDesc": "Last month is saved in History. Have a great month tracking your Expenses!",
+			"noIncomeSwitchedTitle": "Switched to No-Income Mode",
+			"noIncomeSwitchedDesc": "Your Monthly Period now resets automatically on the 1st. You can enable income anytime.",
+			"incomeActivatedTitle": "Income Mode Enabled!",
+			"incomeActivatedDesc": "Your Monthly Income of {{amount}} and Category allocations are ready."
 		},
 		"center": {
 			"bellAria": "Notification Center ({{count}} unread)",
@@ -1282,7 +1400,8 @@
 			"timezoneDetectedHint": "Detected device time zone: {{tz}}",
 			"savePrefsButton": "Save Notification Preferences",
 			"savingPrefsButton": "Saving...",
-			"errorGeneric": "Something went wrong while processing notification settings. Please try again."
+			"errorGeneric": "Something went wrong while processing notification settings. Please try again.",
+			"noIncomePausedNote": "Pay Date reminders, H-1 lock alerts, Savings Category milestones, and Category Balance threshold alerts are paused while in No-Income Mode. Daily Expense reminders and time zone remain active."
 		},
 		"errors": {
 			"unauthorized": "Please sign in first.",
@@ -1303,5 +1422,10 @@
 			"cronNotConfigured": "CRON_SECRET is not configured with at least 32 characters on the server.",
 			"cronBatchFailed": "Failed to process scheduled notification batch."
 		}
+	},
+	"incomeMode": {
+		"badgeNoIncome": "No Income",
+		"resetDayOneBadge": "Resets on the 1st",
+		"resetDayOneLabel": "Resets automatically on the 1st of every month"
 	}
 }

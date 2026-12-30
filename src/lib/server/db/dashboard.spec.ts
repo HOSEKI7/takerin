@@ -490,6 +490,7 @@ describe('Dashboard D1 Operations & Calculations (Miniflare)', () => {
 			endDate: '2029-11-20',
 			payDay: 21,
 			totalIncome: 8000000,
+			incomeMode: 'with_income' as const,
 			status: 'active',
 			aiSummary: null,
 			incomeConfirmedAt: now,

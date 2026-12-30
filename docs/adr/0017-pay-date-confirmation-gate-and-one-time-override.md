@@ -50,3 +50,4 @@ Audit arsitektur sebelum implementasi mengidentifikasi lima kendala utama:
 
 - **Positif**: Mencegah rollover prematur saat gajian tertunda, mendukung penundaan sekali pakai maupun permanen tanpa merusak jadwal rutin, memperbaiki bug `eventKey` di scheduler, dan menjaga konsistensi lintas perangkat via D1.
 - **Migrasi D1**: Terapkan `drizzle/0015_add_pay_date_confirmation_columns.sql` (setelah `0014_single_active_period_index.sql`) pada database lokal dan production.
+- **Pembaruan Terkait**: Modal **Konfirmasi Tanggal Gajian** dinonaktifkan penuh pada **Mode Tanpa Pemasukan**, lihat [ADR-0018](./0018-no-income-mode-and-bidirectional-transitions.md).

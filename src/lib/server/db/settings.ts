@@ -4,6 +4,11 @@ import * as schema from './schema.js';
 import { getIncomeSources } from './onboarding.js';
 import { invalidateActivePeriodCache } from './period.js';
 import type { CsvExpenseItem } from '#lib/validation/settings.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 
 export interface UserProfileAndSettings {
 	user: {
@@ -16,6 +21,7 @@ export interface UserProfileAndSettings {
 	};
 	settings: {
 		payDay: number;
+		incomeMode: IncomeMode;
 		language: string;
 		theme: string;
 	};
@@ -24,6 +30,7 @@ export interface UserProfileAndSettings {
 		startDate: string;
 		endDate: string;
 		payDay: number;
+		incomeMode: IncomeMode;
 		incomeConfirmedAt?: Date | null;
 		payDateConfirmedFor?: string | null;
 		nextPayDateOverride?: string | null;
@@ -63,6 +70,7 @@ export async function getUserSettingsWithProfile(
 						startDate: schema.monthlyPeriod.startDate,
 						endDate: schema.monthlyPeriod.endDate,
 						payDay: schema.monthlyPeriod.payDay,
+						incomeMode: schema.monthlyPeriod.incomeMode,
 						incomeConfirmedAt: schema.monthlyPeriod.incomeConfirmedAt,
 						payDateConfirmedFor: schema.monthlyPeriod.payDateConfirmedFor,
 						nextPayDateOverride: schema.monthlyPeriod.nextPayDateOverride
@@ -82,6 +90,7 @@ export async function getUserSettingsWithProfile(
 
 	const settingsRow = settingsList[0] ?? {
 		payDay: 25,
+		incomeMode: 'with_income' as IncomeMode,
 		language: 'id',
 		theme: 'light'
 	};
@@ -94,17 +103,24 @@ export async function getUserSettingsWithProfile(
 						startDate: existingActivePeriod.startDate,
 						endDate: existingActivePeriod.endDate,
 						payDay: existingActivePeriod.payDay,
+						incomeMode: normalizeIncomeMode(existingActivePeriod.incomeMode),
 						incomeConfirmedAt: existingActivePeriod.incomeConfirmedAt ?? null,
 						payDateConfirmedFor: existingActivePeriod.payDateConfirmedFor ?? null,
 						nextPayDateOverride: existingActivePeriod.nextPayDateOverride ?? null
 					}
 				: null
-			: (activePeriods?.[0] ?? null);
+			: activePeriods?.[0]
+				? {
+						...activePeriods[0],
+						incomeMode: normalizeIncomeMode(activePeriods[0].incomeMode)
+					}
+				: null;
 
 	return {
 		user: userRow,
 		settings: {
 			payDay: settingsRow.payDay,
+			incomeMode: normalizeIncomeMode(settingsRow.incomeMode),
 			language: settingsRow.language,
 			theme: settingsRow.theme
 		},
@@ -390,22 +406,29 @@ export async function getAllUserPeriodsForExportSelection(
 		startDate: string;
 		endDate: string;
 		payDay: number;
+		incomeMode: IncomeMode;
 		status: string;
 	}>
 > {
 	const db = getDb(d1);
 
-	return db
+	const rows = await db
 		.select({
 			id: schema.monthlyPeriod.id,
 			startDate: schema.monthlyPeriod.startDate,
 			endDate: schema.monthlyPeriod.endDate,
 			payDay: schema.monthlyPeriod.payDay,
+			incomeMode: schema.monthlyPeriod.incomeMode,
 			status: schema.monthlyPeriod.status
 		})
 		.from(schema.monthlyPeriod)
 		.where(eq(schema.monthlyPeriod.userId, userId))
 		.orderBy(desc(schema.monthlyPeriod.startDate), desc(schema.monthlyPeriod.createdAt));
+
+	return rows.map((r) => ({
+		...r,
+		incomeMode: normalizeIncomeMode(r.incomeMode)
+	}));
 }
 
 import type { CompletedPeriodDetail } from '#lib/server/db/history.js';
@@ -430,6 +453,9 @@ export async function getPeriodDetailForExport(
 	const period = periods[0] ?? null;
 	if (!period) return null;
 
+	const incomeMode = normalizeIncomeMode(period.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
+
 	// 2. Fetch categories, aggregated expenses via covering index, and income sources in parallel
 	const [categories, categoryExpenses, rawSources] = await Promise.all([
 		db
@@ -444,7 +470,7 @@ export async function getPeriodDetailForExport(
 			.from(schema.expense)
 			.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
 			.groupBy(schema.expense.categoryId),
-		getIncomeSources(d1, userId, periodId)
+		noIncome ? Promise.resolve([]) : getIncomeSources(d1, userId, periodId)
 	]);
 
 	const spentByCat = new Map<string, number>();
@@ -455,8 +481,22 @@ export async function getPeriodDetailForExport(
 	}
 
 	const categoryDetails = categories.map((cat) => {
-		const allocation = Math.round((period.totalIncome * cat.percentage) / 100);
 		const spent = spentByCat.get(cat.id) ?? 0;
+		if (noIncome) {
+			return {
+				id: cat.id,
+				name: cat.name,
+				percentage: 0,
+				allocation: 0,
+				spent,
+				balance: 0,
+				spentPercentage: 0,
+				isSavings: Boolean(cat.isSavings),
+				status: cat.status as 'active' | 'frozen'
+			};
+		}
+
+		const allocation = Math.round((period.totalIncome * cat.percentage) / 100);
 		const balance = allocation - spent;
 		const spentPercentage = allocation > 0 ? Math.round((spent / allocation) * 100) : 0;
 
@@ -473,15 +513,17 @@ export async function getPeriodDetailForExport(
 		};
 	});
 
-	const remaining = period.totalIncome - totalSpent;
+	const remaining = noIncome ? 0 : period.totalIncome - totalSpent;
 	const spentPercentage =
-		period.totalIncome > 0 ? Math.round((totalSpent / period.totalIncome) * 100) : 0;
+		!noIncome && period.totalIncome > 0 ? Math.round((totalSpent / period.totalIncome) * 100) : 0;
 
-	const incomeSources = rawSources.map((s) => ({
-		id: s.id,
-		name: s.name,
-		amount: s.amount
-	}));
+	const incomeSources = noIncome
+		? []
+		: rawSources.map((s) => ({
+				id: s.id,
+				name: s.name,
+				amount: s.amount
+			}));
 
 	return {
 		period: {
@@ -489,12 +531,13 @@ export async function getPeriodDetailForExport(
 			startDate: period.startDate,
 			endDate: period.endDate,
 			payDay: period.payDay,
-			totalIncome: period.totalIncome,
+			totalIncome: noIncome ? 0 : period.totalIncome,
+			incomeMode,
 			status: period.status,
 			aiSummary: period.aiSummary
 		},
 		summary: {
-			totalIncome: period.totalIncome,
+			totalIncome: noIncome ? 0 : period.totalIncome,
 			totalSpent,
 			remaining,
 			spentPercentage
@@ -502,7 +545,8 @@ export async function getPeriodDetailForExport(
 		categories: categoryDetails,
 		incomeSources,
 		aiAggregateData: {
-			totalIncome: period.totalIncome,
+			incomeMode,
+			totalIncome: noIncome ? 0 : period.totalIncome,
 			totalSpent,
 			remaining,
 			spentPercentage,

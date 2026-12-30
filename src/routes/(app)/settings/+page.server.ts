@@ -29,6 +29,7 @@ import {
 	resolveTimeZone,
 	validatePayDateConfirmationInput
 } from '#lib/validation/period.js';
+import { isNoIncomeMode } from '#lib/validation/income-mode.js';
 import { confirmOrDelayPayDate } from '#lib/server/db/period.js';
 import { getVapidPublicKey } from '#lib/server/notifications/web-push.js';
 import type {
@@ -89,15 +90,22 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 
 	const timeZone = resolveTimeZone(notificationPreferences.timezone);
 	const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
-	const payDayTransition = data.activePeriod
-		? previewPayDayTransition(data.activePeriod, data.settings.payDay, todayISO)
-		: null;
+	const isNoIncome = isNoIncomeMode(data.activePeriod?.incomeMode ?? data.settings.incomeMode);
+	const payDayTransition =
+		!isNoIncome && data.activePeriod
+			? previewPayDayTransition(data.activePeriod, data.settings.payDay, todayISO)
+			: null;
 	const isInTransitionLock = Boolean(
-		payDayTransition && payDayTransition.isExtended && todayISO > payDayTransition.originalEndDate
+		!isNoIncome &&
+		payDayTransition &&
+		payDayTransition.isExtended &&
+		todayISO > payDayTransition.originalEndDate
 	);
 	const tomorrowISO = addDaysISO(todayISO, 1);
 	const overrideEditBounds =
-		payDayTransition?.isOneTimeOverride && todayISO < payDayTransition.nextPeriodStartDate
+		!isNoIncome &&
+		payDayTransition?.isOneTimeOverride &&
+		todayISO < payDayTransition.nextPeriodStartDate
 			? {
 					minDate:
 						payDayTransition.baseUpcomingPayDate > tomorrowISO
@@ -195,8 +203,11 @@ export const actions: Actions = {
 			};
 		} = {};
 
-		// 1. Pay Day update
-		if (rawPayDay !== null && rawPayDay !== '') {
+		// 1. Pay Day update (disabled in No-Income Mode)
+		const isNoIncome = isNoIncomeMode(
+			currentData.activePeriod?.incomeMode ?? currentData.settings.incomeMode
+		);
+		if (rawPayDay !== null && rawPayDay !== '' && !isNoIncome) {
 			const activePeriod = currentData.activePeriod;
 			const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
 			const routinePreview = activePeriod
@@ -315,6 +326,15 @@ export const actions: Actions = {
 					locale === 'en'
 						? 'Active Monthly Period not found.'
 						: 'Periode Bulan aktif tidak ditemukan.'
+			});
+		}
+
+		if (isNoIncomeMode(currentData.activePeriod.incomeMode ?? currentData.settings.incomeMode)) {
+			return fail(400, {
+				settingsError:
+					locale === 'en'
+						? 'Pay Date adjustments are disabled in No-Income Mode.'
+						: 'Penyesuaian Tanggal Gajian tidak berlaku pada Mode Tanpa Pemasukan.'
 			});
 		}
 

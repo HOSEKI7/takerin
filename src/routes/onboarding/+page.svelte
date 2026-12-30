@@ -17,8 +17,16 @@
 		validateIncomeSources,
 		validateCategories,
 		calculateTotalIncome,
-		formatRupiah
+		formatRupiah,
+		formatDate
 	} from '#lib/validation/onboarding.js';
+	import {
+		getDefaultNoIncomeCategories,
+		previewModeSwitchDates,
+		validateNoIncomeCategories,
+		type IncomeMode
+	} from '#lib/validation/income-mode.js';
+	import { formatDateISOInTimeZone, DEFAULT_TIMEZONE } from '#lib/validation/period.js';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Calendar01Icon,
@@ -30,12 +38,18 @@
 		MoneySavingJarIcon,
 		Layers01Icon,
 		PieChart01Icon,
-		PiggyBankIcon
+		PiggyBankIcon,
+		InformationCircleIcon
 	} from '@hugeicons/core-free-icons';
 
 	let { data, form }: PageProps = $props();
 
-	// Step tracking: 1 = Tanggal Gajian, 2 = Sumber Pemasukan, 3 = Template Kategori, 4 = Customize Kategori
+	let incomeMode = $state<IncomeMode>('with_income');
+	const isNoIncome = $derived(incomeMode === 'no_income');
+	const todayISO = formatDateISOInTimeZone(new Date(), DEFAULT_TIMEZONE);
+	const noIncomePreview = $derived(previewModeSwitchDates(todayISO, 1));
+
+	// Step tracking: 1 = Tanggal Gajian / Status, 2 = Sumber Pemasukan, 3 = Template Kategori, 4 = Customize Kategori
 	let currentStep = $state<1 | 2 | 3 | 4>(1);
 
 	// Step 1: Tanggal Gajian
@@ -229,9 +243,47 @@
 		currentStep = 4;
 	}
 
+	function handleSelectNoIncomeMode() {
+		incomeMode = 'no_income';
+		step1Error = '';
+		step2Error = '';
+		step4Error = '';
+		const defaults = getDefaultNoIncomeCategories(getLocale());
+		categories = defaults.map((c, i) => ({
+			id: `cat-ni-${Date.now()}-${i + 1}`,
+			name: c.name,
+			percentage: 0,
+			isSavings: false
+		}));
+	}
+
+	function handleSelectWithIncomeMode() {
+		incomeMode = 'with_income';
+		step1Error = '';
+		step4Error = '';
+		currentStep = 1;
+	}
+
+	function handleApplyTemplateNamesNoIncome(templateName: string) {
+		const preset = getTemplateCategories(templateName);
+		categories = preset.map((c, i) => ({
+			id: `cat-ni-${Date.now()}-${i + 1}`,
+			name: c.name,
+			percentage: 0,
+			isSavings: false
+		}));
+		step4Error = '';
+	}
+
+	function handleNextFromNoIncomeStep1() {
+		step1Error = '';
+		step4Error = '';
+		currentStep = 4;
+	}
+
 	function handleBackToStep3() {
 		step4Error = '';
-		currentStep = 3;
+		currentStep = isNoIncome ? 1 : 3;
 	}
 
 	function handleAddCategory() {
@@ -264,6 +316,17 @@
 
 	function validateAndPrepareSubmit(event: { cancel: () => void }) {
 		step4Error = '';
+
+		if (isNoIncome) {
+			const noIncomeError = validateNoIncomeCategories(categories, getLocale());
+			if (noIncomeError) {
+				step4Error = noIncomeError;
+				event.cancel();
+				return;
+			}
+			isSubmitting = true;
+			return;
+		}
 
 		const payError = validatePayDay(payDay, getLocale());
 		if (payError) {
@@ -298,6 +361,11 @@
 	}
 
 	const progressInfo = $derived.by(() => {
+		if (isNoIncome) {
+			return currentStep === 1
+				? { value: 50, label: t('onboarding.noIncome.progress1') }
+				: { value: 100, label: t('onboarding.noIncome.progress2') };
+		}
 		switch (currentStep) {
 			case 1:
 				return { value: 25, label: t('onboarding.progress1') };
@@ -365,7 +433,7 @@
 	<!-- Main Content -->
 	<main class="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
 		{#if showTutorial}
-			<OnboardingTutorial onfinish={handleExitTutorial} onskip={handleExitTutorial} />
+			<OnboardingTutorial {incomeMode} onfinish={handleExitTutorial} onskip={handleExitTutorial} />
 		{:else}
 			<!-- Progress Bar -->
 			<div class="mb-6">
@@ -390,90 +458,182 @@
 
 			<Card variant="default" padding="lg" class="shadow-md">
 				{#if currentStep === 1}
-					<!-- Step 1: Set Tanggal Gajian -->
-					<div class="space-y-6">
-						<div>
+					{#if isNoIncome}
+						<!-- Step 1 (No-Income Mode): Confirmation & Reset Day 1 info -->
+						<div class="space-y-6" data-testid="onboarding-no-income-step1">
+							<div>
+								<div
+									class="mb-2 inline-flex items-center gap-2 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/50 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={Calendar01Icon} size={16} />
+									<span>{t('onboarding.noIncome.step1Badge')}</span>
+								</div>
+								<h1 class="text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
+									{t('onboarding.noIncome.step1Title')}
+								</h1>
+								<p class="mt-2 text-sm leading-relaxed text-slate dark:text-pebble">
+									{t('onboarding.noIncome.step1Desc')}
+								</p>
+							</div>
+
 							<div
-								class="mb-2 inline-flex items-center gap-2 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/50 dark:text-lime-voltage"
+								class="space-y-3 rounded-[10px] border border-forest-ink/15 bg-linen-mist/40 p-4 text-xs leading-relaxed text-charcoal sm:p-5 sm:text-sm dark:border-lime-voltage/25 dark:bg-spruce/25 dark:text-linen-mist"
 							>
-								<HugeiconsIcon icon={Calendar01Icon} size={16} />
-								<span>{t('onboarding.step1Badge')}</span>
+								<div
+									class="flex items-center gap-2 font-bold text-forest-ink dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={InformationCircleIcon} size={18} />
+									<span>{t('onboarding.noIncome.howItWorksTitle')}</span>
+								</div>
+								<ul class="list-disc space-y-1.5 pl-5">
+									<li>{t('onboarding.noIncome.howItWorks1')}</li>
+									<li>
+										{t('onboarding.noIncome.howItWorks2', {
+											start: formatDate(noIncomePreview.newStartDate, getLocale()),
+											end: formatDate(noIncomePreview.newEndDate, getLocale())
+										})}
+									</li>
+									<li>{t('onboarding.noIncome.howItWorks3')}</li>
+								</ul>
 							</div>
-							<h1 class="text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
-								{t('onboarding.step1Title')}
-							</h1>
-							<p class="mt-2 text-sm leading-relaxed text-slate dark:text-pebble">
-								{t('onboarding.step1Desc')}
-							</p>
-						</div>
 
-						{#if step1Error}
-							<div
-								role="alert"
-								class="rounded-[10px] border border-alarm-red/30 bg-alarm-red/10 p-3.5 text-sm font-medium text-alarm-red"
+							<div class="flex flex-col gap-3 pt-2">
+								<Button
+									type="button"
+									variant="primary"
+									size="md"
+									class="w-full"
+									data-testid="onboarding-no-income-next-btn"
+									onclick={handleNextFromNoIncomeStep1}
+								>
+									<span>{t('onboarding.noIncome.nextToCategories')}</span>
+									<HugeiconsIcon icon={ArrowRight02Icon} size={18} />
+								</Button>
+
+								<button
+									type="button"
+									onclick={handleSelectWithIncomeMode}
+									class="w-full cursor-pointer text-center text-xs font-semibold text-forest-ink underline underline-offset-4 hover:opacity-80 dark:text-lime-voltage"
+								>
+									{t('onboarding.noIncome.switchBackToWithIncome')}
+								</button>
+							</div>
+						</div>
+					{:else}
+						<!-- Step 1: Set Tanggal Gajian -->
+						<div class="space-y-6">
+							<div>
+								<div
+									class="mb-2 inline-flex items-center gap-2 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/50 dark:text-lime-voltage"
+								>
+									<HugeiconsIcon icon={Calendar01Icon} size={16} />
+									<span>{t('onboarding.step1Badge')}</span>
+								</div>
+								<h1 class="text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
+									{t('onboarding.step1Title')}
+								</h1>
+								<p class="mt-2 text-sm leading-relaxed text-slate dark:text-pebble">
+									{t('onboarding.step1Desc')}
+								</p>
+							</div>
+
+							{#if step1Error}
+								<div
+									role="alert"
+									class="rounded-[10px] border border-alarm-red/30 bg-alarm-red/10 p-3.5 text-sm font-medium text-alarm-red"
+								>
+									{step1Error}
+								</div>
+							{/if}
+
+							<!-- Quick Selection Buttons -->
+							<div class="space-y-2">
+								<p class="text-xs font-semibold text-slate dark:text-pebble">
+									{t('onboarding.quickPayDayLabel')}
+								</p>
+								<div class="flex flex-wrap gap-2">
+									{#each popularPayDays as day (day)}
+										<button
+											type="button"
+											onclick={() => handleSelectQuickPayDay(day)}
+											class="cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition {Number(
+												payDay
+											) === day
+												? 'border-forest-ink bg-forest-ink text-paper dark:border-lime-voltage dark:bg-lime-voltage dark:text-forest-ink'
+												: 'border-pebble bg-paper text-charcoal hover:border-forest-ink dark:border-dark-border dark:bg-dark-surface dark:text-linen-mist dark:hover:border-lime-voltage'}"
+										>
+											{t('onboarding.payDayButton', { day })}
+										</button>
+									{/each}
+								</div>
+							</div>
+
+							<!-- Manual Input -->
+							<form
+								onsubmit={(e) => {
+									e.preventDefault();
+									handleNextToStep2();
+								}}
+								class="space-y-2"
 							>
-								{step1Error}
-							</div>
-						{/if}
+								<Input
+									id="onboarding-payday"
+									label={t('onboarding.payDayInputLabel')}
+									type="number"
+									min="1"
+									max="31"
+									placeholder="25"
+									required
+									bind:value={payDay}
+								/>
+								<p class="text-xs text-slate dark:text-pebble">
+									{t('onboarding.payDayInputHelp')}
+								</p>
+							</form>
 
-						<!-- Quick Selection Buttons -->
-						<div class="space-y-2">
-							<p class="text-xs font-semibold text-slate dark:text-pebble">
-								{t('onboarding.quickPayDayLabel')}
-							</p>
-							<div class="flex flex-wrap gap-2">
-								{#each popularPayDays as day (day)}
-									<button
-										type="button"
-										onclick={() => handleSelectQuickPayDay(day)}
-										class="cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition {Number(
-											payDay
-										) === day
-											? 'border-forest-ink bg-forest-ink text-paper dark:border-lime-voltage dark:bg-lime-voltage dark:text-forest-ink'
-											: 'border-pebble bg-paper text-charcoal hover:border-forest-ink dark:border-dark-border dark:bg-dark-surface dark:text-linen-mist dark:hover:border-lime-voltage'}"
-									>
-										{t('onboarding.payDayButton', { day })}
-									</button>
-								{/each}
+							<div class="space-y-4 pt-2">
+								<Button
+									type="button"
+									variant="primary"
+									size="md"
+									class="w-full"
+									onclick={handleNextToStep2}
+								>
+									<span>{t('onboarding.nextToIncome')}</span>
+									<HugeiconsIcon icon={ArrowRight02Icon} size={18} />
+								</Button>
+
+								<div class="flex items-center gap-3">
+									<div class="h-px flex-1 bg-fog dark:bg-dark-border"></div>
+									<span class="text-xs font-medium text-slate dark:text-pebble">
+										{t('common.or')}
+									</span>
+									<div class="h-px flex-1 bg-fog dark:bg-dark-border"></div>
+								</div>
+
+								<button
+									type="button"
+									data-testid="onboarding-choose-no-income-btn"
+									onclick={handleSelectNoIncomeMode}
+									class="w-full cursor-pointer rounded-[10px] border border-pebble/80 bg-fog/30 p-4 text-left transition hover:border-forest-ink hover:bg-linen-mist/30 dark:border-dark-border dark:bg-dark-card/50 dark:hover:border-lime-voltage dark:hover:bg-spruce/20"
+								>
+									<div class="flex items-center justify-between gap-2">
+										<span class="text-sm font-bold text-obsidian dark:text-paper">
+											{t('onboarding.noIncome.optionTitle')}
+										</span>
+										<HugeiconsIcon
+											icon={ArrowRight02Icon}
+											size={16}
+											class="shrink-0 text-forest-ink dark:text-lime-voltage"
+										/>
+									</div>
+									<p class="mt-1 text-xs leading-relaxed text-slate dark:text-pebble">
+										{t('onboarding.noIncome.optionHelper')}
+									</p>
+								</button>
 							</div>
 						</div>
-
-						<!-- Manual Input -->
-						<form
-							onsubmit={(e) => {
-								e.preventDefault();
-								handleNextToStep2();
-							}}
-							class="space-y-2"
-						>
-							<Input
-								id="onboarding-payday"
-								label={t('onboarding.payDayInputLabel')}
-								type="number"
-								min="1"
-								max="31"
-								placeholder="25"
-								required
-								bind:value={payDay}
-							/>
-							<p class="text-xs text-slate dark:text-pebble">
-								{t('onboarding.payDayInputHelp')}
-							</p>
-						</form>
-
-						<div class="pt-4">
-							<Button
-								type="button"
-								variant="primary"
-								size="md"
-								class="w-full"
-								onclick={handleNextToStep2}
-							>
-								<span>{t('onboarding.nextToIncome')}</span>
-								<HugeiconsIcon icon={ArrowRight02Icon} size={18} />
-							</Button>
-						</div>
-					</div>
+					{/if}
 				{:else if currentStep === 2}
 					<!-- Step 2: Input Sumber Pemasukan -->
 					<div class="space-y-6">
@@ -721,9 +881,21 @@
 						use:enhance={({ formData, cancel }) => {
 							validateAndPrepareSubmit({ cancel });
 							if (isSubmitting) {
-								formData.set('payDay', String(payDay));
-								formData.set('incomeSources', serializedIncomeSources);
-								formData.set('categories', serializedCategories);
+								formData.set('incomeMode', incomeMode);
+								formData.set('payDay', isNoIncome ? '1' : String(payDay));
+								formData.set('incomeSources', isNoIncome ? '[]' : serializedIncomeSources);
+								formData.set(
+									'categories',
+									isNoIncome
+										? JSON.stringify(
+												categories.map((c) => ({
+													name: c.name.trim(),
+													percentage: 0,
+													isSavings: false
+												}))
+											)
+										: serializedCategories
+								);
 							}
 							return async ({ result, update }) => {
 								isSubmitting = false;
@@ -736,22 +908,41 @@
 						}}
 						class="space-y-6"
 					>
-						<input type="hidden" name="payDay" value={payDay} />
-						<input type="hidden" name="incomeSources" value={serializedIncomeSources} />
-						<input type="hidden" name="categories" value={serializedCategories} />
+						<input type="hidden" name="incomeMode" value={incomeMode} />
+						<input type="hidden" name="payDay" value={isNoIncome ? 1 : payDay} />
+						<input
+							type="hidden"
+							name="incomeSources"
+							value={isNoIncome ? '[]' : serializedIncomeSources}
+						/>
+						<input
+							type="hidden"
+							name="categories"
+							value={isNoIncome
+								? JSON.stringify(
+										categories.map((c) => ({
+											name: c.name.trim(),
+											percentage: 0,
+											isSavings: false
+										}))
+									)
+								: serializedCategories}
+						/>
 
 						<div>
 							<div
 								class="mb-2 inline-flex items-center gap-2 rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/50 dark:text-lime-voltage"
 							>
 								<HugeiconsIcon icon={Layers01Icon} size={16} />
-								<span>{t('onboarding.step4Badge')}</span>
+								<span>
+									{isNoIncome ? t('onboarding.noIncome.step2Badge') : t('onboarding.step4Badge')}
+								</span>
 							</div>
 							<h1 class="text-2xl font-extrabold text-obsidian sm:text-3xl dark:text-paper">
-								{t('onboarding.step4Title')}
+								{isNoIncome ? t('onboarding.noIncome.step2Title') : t('onboarding.step4Title')}
 							</h1>
 							<p class="mt-2 text-sm leading-relaxed text-slate dark:text-pebble">
-								{t('onboarding.step4Desc')}
+								{isNoIncome ? t('onboarding.noIncome.step2Desc') : t('onboarding.step4Desc')}
 							</p>
 						</div>
 
@@ -764,24 +955,59 @@
 							</div>
 						{/if}
 
-						<!-- Income Summary Bar -->
-						<div
-							class="flex items-center justify-between rounded-[10px] border border-fog bg-paper/80 px-4 py-3 dark:border-dark-border dark:bg-dark-card/60"
-						>
-							<div>
-								<span class="text-xs font-medium text-slate dark:text-pebble">
-									{t('onboarding.totalIncomeLabel')}:
-								</span>
-								<p class="text-base font-extrabold text-forest-ink dark:text-lime-voltage">
-									{formatRupiah(totalIncome)}
-								</p>
-							</div>
-							<span
-								class="rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-linen-mist"
+						{#if isNoIncome}
+							<div
+								class="space-y-2 rounded-[10px] border border-fog bg-fog/30 p-3.5 dark:border-dark-border dark:bg-dark-card/50"
 							>
-								{t('onboarding.payDayBadge', { day: payDay })}
-							</span>
-						</div>
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<span class="text-xs font-semibold text-charcoal dark:text-linen-mist">
+										{t('onboarding.noIncome.quickPresetsLabel')}
+									</span>
+									<span
+										class="rounded-full bg-linen-mist px-2.5 py-0.5 text-[11px] font-bold text-forest-ink dark:bg-spruce/60 dark:text-lime-voltage"
+									>
+										{t('incomeMode.resetDayOneBadge')}
+									</span>
+								</div>
+								<div class="flex flex-wrap gap-2">
+									<button
+										type="button"
+										onclick={handleSelectNoIncomeMode}
+										class="cursor-pointer rounded-full border border-pebble bg-paper px-3 py-1 text-xs font-semibold text-charcoal hover:border-forest-ink dark:border-dark-border dark:bg-dark-surface dark:text-linen-mist"
+									>
+										{t('onboarding.noIncome.defaultPresetBtn')}
+									</button>
+									{#each availableTemplates.filter((tpl) => tpl.name !== 'Custom') as tpl (tpl.id)}
+										<button
+											type="button"
+											onclick={() => handleApplyTemplateNamesNoIncome(tpl.name)}
+											class="cursor-pointer rounded-full border border-pebble bg-paper px-3 py-1 text-xs font-semibold text-charcoal hover:border-forest-ink dark:border-dark-border dark:bg-dark-surface dark:text-linen-mist"
+										>
+											{tpl.name}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{:else}
+							<!-- Income Summary Bar -->
+							<div
+								class="flex items-center justify-between rounded-[10px] border border-fog bg-paper/80 px-4 py-3 dark:border-dark-border dark:bg-dark-card/60"
+							>
+								<div>
+									<span class="text-xs font-medium text-slate dark:text-pebble">
+										{t('onboarding.totalIncomeLabel')}:
+									</span>
+									<p class="text-base font-extrabold text-forest-ink dark:text-lime-voltage">
+										{formatRupiah(totalIncome)}
+									</p>
+								</div>
+								<span
+									class="rounded-full bg-linen-mist px-3 py-1 text-xs font-bold text-forest-ink dark:bg-spruce/60 dark:text-linen-mist"
+								>
+									{t('onboarding.payDayBadge', { day: payDay })}
+								</span>
+							</div>
+						{/if}
 
 						<!-- Categories List -->
 						<div class="space-y-4">
@@ -796,7 +1022,7 @@
 											>
 												{t('onboarding.categoryItemLabel', { index: index + 1 })}
 											</span>
-											{#if category.isSavings}
+											{#if !isNoIncome && category.isSavings}
 												<span
 													class="inline-flex items-center gap-1 rounded-full bg-spruce/10 px-2 py-0.5 text-xs font-semibold text-spruce dark:bg-lime-voltage/20 dark:text-lime-voltage"
 												>
@@ -820,7 +1046,7 @@
 										{/if}
 									</div>
 
-									<div class="grid gap-3 sm:grid-cols-2">
+									<div class={isNoIncome ? '' : 'grid gap-3 sm:grid-cols-2'}>
 										<Input
 											id={`category-name-${index}`}
 											label={t('onboarding.categoryNameLabel')}
@@ -831,49 +1057,55 @@
 											disabled={isSubmitting}
 										/>
 
-										<Input
-											id={`category-percentage-${index}`}
-											label={t('onboarding.categoryPercentageLabel')}
-											type="number"
-											step="any"
-											min="0.1"
-											max="100"
-											placeholder="50"
-											required
-											bind:value={category.percentage}
-											hint={category.percentage && Number(category.percentage) > 0
-												? t('onboarding.estimatedAmount', {
-														amount: formatRupiah((totalIncome * Number(category.percentage)) / 100)
-													})
-												: undefined}
-											disabled={isSubmitting}
-										/>
+										{#if !isNoIncome}
+											<Input
+												id={`category-percentage-${index}`}
+												label={t('onboarding.categoryPercentageLabel')}
+												type="number"
+												step="any"
+												min="0.1"
+												max="100"
+												placeholder="50"
+												required
+												bind:value={category.percentage}
+												hint={category.percentage && Number(category.percentage) > 0
+													? t('onboarding.estimatedAmount', {
+															amount: formatRupiah(
+																(totalIncome * Number(category.percentage)) / 100
+															)
+														})
+													: undefined}
+												disabled={isSubmitting}
+											/>
+										{/if}
 									</div>
 
-									<!-- Savings Flag Toggle -->
-									<div
-										class="mt-3 flex items-center justify-between border-t border-fog/60 pt-3 dark:border-dark-border/60"
-									>
-										<label
-											for={`category-savings-${index}`}
-											class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal select-none dark:text-linen-mist"
+									{#if !isNoIncome}
+										<!-- Savings Flag Toggle -->
+										<div
+											class="mt-3 flex items-center justify-between border-t border-fog/60 pt-3 dark:border-dark-border/60"
 										>
-											<input
-												id={`category-savings-${index}`}
-												type="checkbox"
-												checked={category.isSavings}
-												onchange={() => handleToggleSavings(index)}
-												disabled={isSubmitting}
-												class="h-4 w-4 rounded border-pebble text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:focus:ring-lime-voltage"
-											/>
-											<span>{t('onboarding.markSavingsLabel')}</span>
-										</label>
-										<span class="text-xs text-slate dark:text-pebble">
-											{category.isSavings
-												? t('onboarding.savingsHint')
-												: t('onboarding.expenseHint')}
-										</span>
-									</div>
+											<label
+												for={`category-savings-${index}`}
+												class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-charcoal select-none dark:text-linen-mist"
+											>
+												<input
+													id={`category-savings-${index}`}
+													type="checkbox"
+													checked={category.isSavings}
+													onchange={() => handleToggleSavings(index)}
+													disabled={isSubmitting}
+													class="h-4 w-4 rounded border-pebble text-forest-ink focus:ring-forest-ink dark:border-dark-border dark:focus:ring-lime-voltage"
+												/>
+												<span>{t('onboarding.markSavingsLabel')}</span>
+											</label>
+											<span class="text-xs text-slate dark:text-pebble">
+												{category.isSavings
+													? t('onboarding.savingsHint')
+													: t('onboarding.expenseHint')}
+											</span>
+										</div>
+									{/if}
 								</div>
 							{/each}
 
@@ -888,58 +1120,60 @@
 							</button>
 						</div>
 
-						<!-- Total Percentage Meter Card -->
-						<div
-							class="rounded-[10px] border p-5 transition {Math.abs(totalPercentage - 100) < 0.001
-								? 'border-lime-voltage/60 bg-linen-mist/60 dark:border-lime-voltage/40 dark:bg-spruce/30'
-								: 'border-alarm-red/40 bg-alarm-red/10'}"
-						>
-							<div class="flex items-center justify-between pb-2">
-								<span
-									class="text-xs font-bold tracking-wider uppercase {Math.abs(
-										totalPercentage - 100
-									) < 0.001
-										? 'text-forest-ink dark:text-lime-voltage'
-										: 'text-alarm-red'}"
-								>
-									{t('onboarding.totalAllocationLabel')}
-								</span>
-								<span
-									class="text-lg font-black {Math.abs(totalPercentage - 100) < 0.001
-										? 'text-forest-ink dark:text-lime-voltage'
-										: 'text-alarm-red'}"
-								>
-									{totalPercentage}% / 100%
-								</span>
-							</div>
+						{#if !isNoIncome}
+							<!-- Total Percentage Meter Card -->
+							<div
+								class="rounded-[10px] border p-5 transition {Math.abs(totalPercentage - 100) < 0.001
+									? 'border-lime-voltage/60 bg-linen-mist/60 dark:border-lime-voltage/40 dark:bg-spruce/30'
+									: 'border-alarm-red/40 bg-alarm-red/10'}"
+							>
+								<div class="flex items-center justify-between pb-2">
+									<span
+										class="text-xs font-bold tracking-wider uppercase {Math.abs(
+											totalPercentage - 100
+										) < 0.001
+											? 'text-forest-ink dark:text-lime-voltage'
+											: 'text-alarm-red'}"
+									>
+										{t('onboarding.totalAllocationLabel')}
+									</span>
+									<span
+										class="text-lg font-black {Math.abs(totalPercentage - 100) < 0.001
+											? 'text-forest-ink dark:text-lime-voltage'
+											: 'text-alarm-red'}"
+									>
+										{totalPercentage}% / 100%
+									</span>
+								</div>
 
-							<ProgressBar
-								value={totalPercentage}
-								max={100}
-								variant={Math.abs(totalPercentage - 100) < 0.001 ? 'lime' : 'danger'}
-								class="my-1"
-							/>
+								<ProgressBar
+									value={totalPercentage}
+									max={100}
+									variant={Math.abs(totalPercentage - 100) < 0.001 ? 'lime' : 'danger'}
+									class="my-1"
+								/>
 
-							<div class="mt-2 text-xs">
-								{#if Math.abs(totalPercentage - 100) < 0.001}
-									<p class="font-semibold text-forest-ink dark:text-lime-voltage">
-										{t('onboarding.allocationExact')}
-									</p>
-								{:else if totalPercentage < 100}
-									<p class="font-medium text-alarm-red">
-										{t('onboarding.allocationUnder', {
-											percent: Math.round((100 - totalPercentage) * 100) / 100
-										})}
-									</p>
-								{:else}
-									<p class="font-medium text-alarm-red">
-										{t('onboarding.allocationOver', {
-											percent: Math.round((totalPercentage - 100) * 100) / 100
-										})}
-									</p>
-								{/if}
+								<div class="mt-2 text-xs">
+									{#if Math.abs(totalPercentage - 100) < 0.001}
+										<p class="font-semibold text-forest-ink dark:text-lime-voltage">
+											{t('onboarding.allocationExact')}
+										</p>
+									{:else if totalPercentage < 100}
+										<p class="font-medium text-alarm-red">
+											{t('onboarding.allocationUnder', {
+												percent: Math.round((100 - totalPercentage) * 100) / 100
+											})}
+										</p>
+									{:else}
+										<p class="font-medium text-alarm-red">
+											{t('onboarding.allocationOver', {
+												percent: Math.round((totalPercentage - 100) * 100) / 100
+											})}
+										</p>
+									{/if}
+								</div>
 							</div>
-						</div>
+						{/if}
 
 						<!-- Navigation Actions -->
 						<div class="flex flex-col gap-3 pt-2 sm:flex-row">
@@ -960,7 +1194,10 @@
 								variant="primary"
 								size="md"
 								class="flex-1"
-								disabled={isSubmitting || Math.abs(totalPercentage - 100) >= 0.001}
+								data-testid="onboarding-finish-btn"
+								disabled={isSubmitting ||
+									(!isNoIncome && Math.abs(totalPercentage - 100) >= 0.001) ||
+									(isNoIncome && categories.length === 0)}
 							>
 								{isSubmitting ? t('onboarding.savingAndPreparing') : t('onboarding.finishAndStart')}
 							</Button>

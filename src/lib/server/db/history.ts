@@ -3,6 +3,11 @@ import { getDb } from './index.js';
 import * as schema from './schema.js';
 import { getIncomeSources } from './onboarding.js';
 import type { AiAggregateData, AiExpenseItem } from '#lib/server/ai/summary.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 
 export interface PeriodFinancialMetrics {
 	totalIncome: number;
@@ -16,6 +21,7 @@ export interface CompletedPeriodListItem extends PeriodFinancialMetrics {
 	startDate: string;
 	endDate: string;
 	payDay: number;
+	incomeMode: IncomeMode;
 	aiSummary: string | null;
 	createdAt: Date;
 }
@@ -45,6 +51,7 @@ export interface CompletedPeriodDetail {
 		endDate: string;
 		payDay: number;
 		totalIncome: number;
+		incomeMode: IncomeMode;
 		status: string;
 		aiSummary: string | null;
 	};
@@ -107,16 +114,20 @@ export async function getCompletedPeriods(
 	}
 
 	return periods.map((p) => {
+		const incomeMode = normalizeIncomeMode(p.incomeMode);
+		const noIncome = isNoIncomeMode(incomeMode);
 		const totalSpent = spentByPeriod.get(p.id) ?? 0;
-		const remaining = p.totalIncome - totalSpent;
-		const spentPercentage = p.totalIncome > 0 ? Math.round((totalSpent / p.totalIncome) * 100) : 0;
+		const remaining = noIncome ? 0 : p.totalIncome - totalSpent;
+		const spentPercentage =
+			!noIncome && p.totalIncome > 0 ? Math.round((totalSpent / p.totalIncome) * 100) : 0;
 
 		return {
 			id: p.id,
 			startDate: p.startDate,
 			endDate: p.endDate,
 			payDay: p.payDay,
-			totalIncome: p.totalIncome,
+			totalIncome: noIncome ? 0 : p.totalIncome,
+			incomeMode,
 			totalSpent,
 			remaining,
 			spentPercentage,
@@ -158,6 +169,9 @@ export async function getCompletedPeriodDetail(
 		return null;
 	}
 
+	const incomeMode = normalizeIncomeMode(period.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
+
 	// 2. Fetch categories, aggregated expenses, income sources, and optional AI context in parallel
 	const skipAiAggregate = Boolean(options?.skipAiAggregate);
 	const [categories, categoryExpenses, rawSources, recurringRows, topNominalRows] =
@@ -174,7 +188,7 @@ export async function getCompletedPeriodDetail(
 				.from(schema.expense)
 				.where(and(eq(schema.expense.userId, userId), eq(schema.expense.periodId, periodId)))
 				.groupBy(schema.expense.categoryId),
-			getIncomeSources(d1, userId, periodId),
+			noIncome ? Promise.resolve([]) : getIncomeSources(d1, userId, periodId),
 			skipAiAggregate
 				? Promise.resolve([])
 				: db
@@ -218,6 +232,20 @@ export async function getCompletedPeriodDetail(
 
 	const detailedCategories: CompletedCategoryDetail[] = categories.map((cat) => {
 		const spent = spentByCat.get(cat.id) ?? 0;
+		if (noIncome) {
+			return {
+				id: cat.id,
+				name: cat.name,
+				percentage: 0,
+				allocation: 0,
+				spent,
+				balance: 0,
+				spentPercentage: 0,
+				isSavings: Boolean(cat.isSavings),
+				status: cat.status as 'active' | 'frozen'
+			};
+		}
+
 		const financials = computeCategoryFinancials(period.totalIncome, cat.percentage, spent);
 
 		return {
@@ -233,12 +261,12 @@ export async function getCompletedPeriodDetail(
 		};
 	});
 
-	const remaining = period.totalIncome - totalSpent;
+	const remaining = noIncome ? 0 : period.totalIncome - totalSpent;
 	const spentPercentage =
-		period.totalIncome > 0 ? Math.round((totalSpent / period.totalIncome) * 100) : 0;
+		!noIncome && period.totalIncome > 0 ? Math.round((totalSpent / period.totalIncome) * 100) : 0;
 
 	const summary: PeriodFinancialMetrics = {
-		totalIncome: period.totalIncome,
+		totalIncome: noIncome ? 0 : period.totalIncome,
 		totalSpent,
 		remaining,
 		spentPercentage
@@ -275,7 +303,8 @@ export async function getCompletedPeriodDetail(
 	}
 
 	const aiAggregateData: AiAggregateData = {
-		totalIncome: period.totalIncome,
+		incomeMode,
+		totalIncome: noIncome ? 0 : period.totalIncome,
 		totalSpent,
 		remaining,
 		spentPercentage,
@@ -291,11 +320,13 @@ export async function getCompletedPeriodDetail(
 		topExpenses
 	};
 
-	const detailedIncomeSources: CompletedIncomeSourceDetail[] = rawSources.map((s) => ({
-		id: s.id,
-		name: s.name,
-		amount: s.amount
-	}));
+	const detailedIncomeSources: CompletedIncomeSourceDetail[] = noIncome
+		? []
+		: rawSources.map((s) => ({
+				id: s.id,
+				name: s.name,
+				amount: s.amount
+			}));
 
 	return {
 		period: {
@@ -303,7 +334,8 @@ export async function getCompletedPeriodDetail(
 			startDate: period.startDate,
 			endDate: period.endDate,
 			payDay: period.payDay,
-			totalIncome: period.totalIncome,
+			totalIncome: noIncome ? 0 : period.totalIncome,
+			incomeMode,
 			status: period.status,
 			aiSummary: period.aiSummary
 		},
@@ -338,6 +370,7 @@ export interface CompletedCategoryOverview {
 		endDate: string;
 		payDay: number;
 		totalIncome: number;
+		incomeMode: IncomeMode;
 		status: string;
 	};
 	category: CompletedCategoryDetail;
@@ -405,8 +438,12 @@ export async function getCompletedCategoryDetail(
 			)
 		);
 
+	const incomeMode = normalizeIncomeMode(period.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
 	const spent = spentRows[0]?.totalSpent ?? 0;
-	const financials = computeCategoryFinancials(period.totalIncome, cat.percentage, spent);
+	const financials = noIncome
+		? { allocation: 0, balance: 0, spentPercentage: 0 }
+		: computeCategoryFinancials(period.totalIncome, cat.percentage, spent);
 
 	return {
 		period: {
@@ -414,13 +451,14 @@ export async function getCompletedCategoryDetail(
 			startDate: period.startDate,
 			endDate: period.endDate,
 			payDay: period.payDay,
-			totalIncome: period.totalIncome,
+			totalIncome: noIncome ? 0 : period.totalIncome,
+			incomeMode,
 			status: period.status
 		},
 		category: {
 			id: cat.id,
 			name: cat.name,
-			percentage: cat.percentage,
+			percentage: noIncome ? 0 : cat.percentage,
 			allocation: financials.allocation,
 			spent,
 			balance: financials.balance,

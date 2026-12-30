@@ -20,6 +20,11 @@ import {
 	type DispatchExecutionOptions,
 	type UnifiedNotificationParams
 } from '#lib/server/notifications/dispatcher.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 
 export interface LocalTimeParts {
 	localDateISO: string;
@@ -29,6 +34,7 @@ export interface LocalTimeParts {
 export interface ScheduledRuleCandidate {
 	userId: string;
 	payDay: number;
+	incomeMode?: IncomeMode;
 	preferences: NotificationPreferenceDTO;
 	localDateISO: string;
 	localHour: number;
@@ -38,6 +44,7 @@ export interface ActivePeriodSnapshot {
 	startDate: string;
 	endDate: string;
 	payDay: number;
+	incomeMode?: IncomeMode;
 	incomeConfirmedAt: Date | null;
 	payDateConfirmedFor?: string | null;
 	nextPayDateOverride?: string | null;
@@ -191,6 +198,12 @@ export function evaluateScheduledRulesForUser(
 		});
 	}
 
+	// No-Income Mode: skip payday confirmation & H-2/H-1 income lock reminders entirely
+	const effectiveIncomeMode = normalizeIncomeMode(activePeriod?.incomeMode ?? candidate.incomeMode);
+	if (isNoIncomeMode(effectiveIncomeMode)) {
+		return events;
+	}
+
 	// Resolve effective cycle boundaries using the exact same Lazy Bridge Extension rules as ensureActivePeriod
 	let cycleStartDate: string;
 	let cycleEndDate: string;
@@ -341,6 +354,7 @@ export async function processScheduledNotifications(
 		.select({
 			userId: schema.user.id,
 			payDay: schema.userSettings.payDay,
+			incomeMode: schema.userSettings.incomeMode,
 			prefId: schema.notificationPreference.id,
 			pushEnabled: schema.notificationPreference.pushEnabled,
 			dailyExpenseReminder: schema.notificationPreference.dailyExpenseReminder,
@@ -396,6 +410,7 @@ export async function processScheduledNotifications(
 		candidatesMatchingHour.push({
 			userId: row.userId,
 			payDay,
+			incomeMode: normalizeIncomeMode(row.incomeMode),
 			preferences,
 			localDateISO,
 			localHour
@@ -430,6 +445,7 @@ export async function processScheduledNotifications(
 				startDate: schema.monthlyPeriod.startDate,
 				endDate: schema.monthlyPeriod.endDate,
 				payDay: schema.monthlyPeriod.payDay,
+				incomeMode: schema.monthlyPeriod.incomeMode,
 				incomeConfirmedAt: schema.monthlyPeriod.incomeConfirmedAt,
 				payDateConfirmedFor: schema.monthlyPeriod.payDateConfirmedFor,
 				nextPayDateOverride: schema.monthlyPeriod.nextPayDateOverride
@@ -465,6 +481,7 @@ export async function processScheduledNotifications(
 				startDate: periodRow.startDate,
 				endDate: periodRow.endDate,
 				payDay: periodRow.payDay,
+				incomeMode: normalizeIncomeMode(periodRow.incomeMode),
 				incomeConfirmedAt: periodRow.incomeConfirmedAt,
 				payDateConfirmedFor: periodRow.payDateConfirmedFor,
 				nextPayDateOverride: periodRow.nextPayDateOverride

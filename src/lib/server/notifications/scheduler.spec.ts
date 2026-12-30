@@ -1027,5 +1027,88 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 				['payday_confirm', 'payday:2027-01-01:day1', 1]
 			]);
 		});
+
+		it('keeps only daily_reminder and suppresses payday_confirm and H-2/H-1 lock alerts in no_income mode', () => {
+			const basePrefs = {
+				pushEnabled: true,
+				dailyExpenseReminder: true,
+				dailyReminderHour: 20,
+				paydayReminder: true,
+				hMinusLockReminder: true,
+				budgetAlertThreshold: 80 as const,
+				savingsMilestoneEnabled: true,
+				blogUpdatesEnabled: true,
+				timezone: 'Asia/Jakarta'
+			};
+
+			const noIncomePeriod = {
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				incomeMode: 'no_income' as const,
+				incomeConfirmedAt: null
+			};
+
+			// H-2 at 18:00 -> suppressed
+			expect(
+				evaluateScheduledRulesForUser(
+					{
+						userId: 'u-ni',
+						payDay: 1,
+						incomeMode: 'no_income',
+						preferences: basePrefs,
+						localDateISO: '2026-12-30',
+						localHour: 18
+					},
+					noIncomePeriod,
+					false
+				)
+			).toEqual([]);
+
+			// H-1 / payday 09:00 -> suppressed
+			expect(
+				evaluateScheduledRulesForUser(
+					{
+						userId: 'u-ni',
+						payDay: 1,
+						incomeMode: 'no_income',
+						preferences: basePrefs,
+						localDateISO: '2026-12-31',
+						localHour: 9
+					},
+					noIncomePeriod,
+					false
+				)
+			).toEqual([]);
+			expect(
+				evaluateScheduledRulesForUser(
+					{
+						userId: 'u-ni',
+						payDay: 1,
+						incomeMode: 'no_income',
+						preferences: basePrefs,
+						localDateISO: '2027-01-01',
+						localHour: 9
+					},
+					noIncomePeriod,
+					false
+				)
+			).toEqual([]);
+
+			// Daily reminder at 20:00 -> still active
+			const dailyEvents = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-ni',
+					payDay: 1,
+					incomeMode: 'no_income',
+					preferences: basePrefs,
+					localDateISO: '2026-12-30',
+					localHour: 20
+				},
+				noIncomePeriod,
+				false
+			);
+			expect(dailyEvents.map((e) => e.type)).toEqual(['daily_reminder']);
+		});
 	});
 });

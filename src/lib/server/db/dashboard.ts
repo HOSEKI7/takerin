@@ -2,6 +2,11 @@ import { eq, and, desc, sql } from 'drizzle-orm';
 import { getDb } from './index.js';
 import * as schema from './schema.js';
 import { ensureActivePeriod } from './period.js';
+import {
+	isNoIncomeMode,
+	normalizeIncomeMode,
+	type IncomeMode
+} from '#lib/validation/income-mode.js';
 
 export interface DashboardCategory {
 	id: string;
@@ -39,6 +44,7 @@ export interface DashboardPeriod {
 	endDate: string;
 	payDay: number;
 	totalIncome: number;
+	incomeMode: IncomeMode;
 	status: string;
 	nextPayDateOverride?: string | null;
 }
@@ -52,13 +58,25 @@ export interface DashboardData {
 
 /**
  * Calculates high-level summary metrics for the active period.
+ * In no_income mode, suppresses negative remaining balances and 80% budget warnings.
  */
 export function calculateDashboardSummary(
 	totalIncome: number,
-	totalSpent: number
+	totalSpent: number,
+	incomeMode: IncomeMode = 'with_income'
 ): DashboardSummary {
-	const safeIncome = Math.max(0, totalIncome);
 	const safeSpent = Math.max(0, totalSpent);
+	if (isNoIncomeMode(incomeMode)) {
+		return {
+			totalIncome: 0,
+			totalSpent: safeSpent,
+			remaining: 0,
+			spentPercentage: 0,
+			isWarning80: false
+		};
+	}
+
+	const safeIncome = Math.max(0, totalIncome);
 	const remaining = safeIncome - safeSpent;
 	const spentPercentage = safeIncome > 0 ? Math.round((safeSpent / safeIncome) * 100) : 0;
 	const isWarning80 = safeIncome > 0 && safeSpent / safeIncome > 0.8;
@@ -141,10 +159,28 @@ export async function getDashboardData(
 		totalSpent += row.totalSpent;
 	}
 
+	const incomeMode = normalizeIncomeMode(currentPeriod.incomeMode);
+	const noIncome = isNoIncomeMode(incomeMode);
+
 	// 3. Calculate category allocations and remaining balances
 	const dashboardCategories: DashboardCategory[] = categories.map((cat) => {
-		const allocation = Math.round(currentPeriod.totalIncome * (cat.percentage / 100));
 		const spent = spentByCat.get(cat.id) ?? 0;
+		if (noIncome) {
+			return {
+				id: cat.id,
+				name: cat.name,
+				percentage: 0,
+				allocation: 0,
+				spent,
+				balance: 0,
+				spentPercentage: 0,
+				remainingPercentage: 0,
+				isSavings: Boolean(cat.isSavings),
+				status: cat.status
+			};
+		}
+
+		const allocation = Math.round(currentPeriod.totalIncome * (cat.percentage / 100));
 		const balance = allocation - spent;
 		const spentPercentage = allocation > 0 ? Math.round((spent / allocation) * 100) : 0;
 		const remainingPercentage =
@@ -164,7 +200,7 @@ export async function getDashboardData(
 		};
 	});
 
-	const summary = calculateDashboardSummary(currentPeriod.totalIncome, totalSpent);
+	const summary = calculateDashboardSummary(currentPeriod.totalIncome, totalSpent, incomeMode);
 
 	const recentExpenses: DashboardExpenseItem[] = recentExpensesRaw.map((exp) => ({
 		id: exp.id,
@@ -181,7 +217,8 @@ export async function getDashboardData(
 			startDate: currentPeriod.startDate,
 			endDate: currentPeriod.endDate,
 			payDay: currentPeriod.payDay,
-			totalIncome: currentPeriod.totalIncome,
+			totalIncome: noIncome ? 0 : currentPeriod.totalIncome,
+			incomeMode,
 			status: currentPeriod.status,
 			nextPayDateOverride: currentPeriod.nextPayDateOverride ?? null
 		},

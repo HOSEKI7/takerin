@@ -89,6 +89,35 @@ describe('AI Summary Generator (Seam 1)', () => {
 		expect(prompt).not.toContain('Daftar Pengeluaran Dominan');
 	});
 
+	it('formats no_income prompt without percentage of income, remaining balance, or savings targets', () => {
+		const prompt = formatAggregatePrompt({
+			incomeMode: 'no_income',
+			totalIncome: 0,
+			totalSpent: 750000,
+			remaining: 0,
+			spentPercentage: 0,
+			categories: [
+				{
+					name: 'Makan & Minum',
+					percentage: 0,
+					allocation: 0,
+					spent: 500000,
+					spentPercentage: 0,
+					isSavings: false,
+					status: 'active'
+				}
+			],
+			topExpenses: [{ name: 'Kopi Susu', amount: 150000, categoryName: 'Makan & Minum', count: 6 }]
+		});
+
+		expect(prompt).toContain('Mode Tanpa Pemasukan');
+		expect(prompt).toContain('750.000');
+		expect(prompt).toContain('Kopi Susu');
+		expect(prompt).not.toContain('Pemasukan Bulanan:');
+		expect(prompt).not.toContain('Sisa Saldo:');
+		expect(prompt).not.toContain('Kategori Tabungan');
+	});
+
 	it('successfully calls Groq API when Groq key is present and returns bilingual json', async () => {
 		const mockFetch = vi.fn().mockResolvedValue({
 			ok: true,

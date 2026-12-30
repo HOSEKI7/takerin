@@ -10,6 +10,7 @@ describe('PDF Generation Service (Seam 3)', () => {
 			endDate: '2026-10-24',
 			payDay: 25,
 			totalIncome: 10000000,
+			incomeMode: 'with_income',
 			status: 'completed',
 			aiSummary:
 				'Pengeluaran bulan ini sangat sehat! Anda berhasil menabung sesuai rencana dan menjaga pos makanan tetap terkendali.'
@@ -118,5 +119,58 @@ describe('PDF Generation Service (Seam 3)', () => {
 
 		const header = new TextDecoder().decode(pdfBytes.slice(0, 5));
 		expect(header).toBe('%PDF-');
+	});
+
+	it('generates valid PDF for a no_income period in both Indonesian and English', async () => {
+		const noIncomeDetail: CompletedPeriodDetail = {
+			period: {
+				id: 'period-ni-1',
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 0,
+				incomeMode: 'no_income',
+				status: 'completed',
+				aiSummary: JSON.stringify({
+					id: 'Mantap! Kamu konsisten mencatat Pengeluaran bulan ini.',
+					en: 'Great job staying consistent recording your Expenses this month.'
+				})
+			},
+			summary: {
+				totalIncome: 0,
+				totalSpent: 750000,
+				remaining: 0,
+				spentPercentage: 0
+			},
+			categories: [
+				{
+					id: 'cat-ni-1',
+					name: 'Makan & Minum',
+					percentage: 0,
+					allocation: 0,
+					spent: 500000,
+					balance: 0,
+					spentPercentage: 0,
+					isSavings: false,
+					status: 'active'
+				}
+			],
+			incomeSources: [],
+			aiAggregateData: {
+				incomeMode: 'no_income',
+				totalIncome: 0,
+				totalSpent: 750000,
+				remaining: 0,
+				spentPercentage: 0,
+				categories: []
+			}
+		};
+
+		const idPdf = await generatePeriodSummaryPdf(noIncomeDetail, 'Ani', 'id');
+		const enPdf = await generatePeriodSummaryPdf(noIncomeDetail, 'Ani', 'en');
+		expect(new TextDecoder().decode(idPdf.slice(0, 5))).toBe('%PDF-');
+		expect(new TextDecoder().decode(enPdf.slice(0, 5))).toBe('%PDF-');
+		expect(idPdf.length).toBeGreaterThan(500);
+		expect(enPdf.length).toBeGreaterThan(500);
 	});
 });

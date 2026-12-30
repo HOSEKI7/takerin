@@ -1,3 +1,5 @@
+import { isNoIncomeMode, type IncomeMode } from './income-mode.js';
+
 export interface ManagedCategoryInput {
 	id?: string;
 	name: string;
@@ -11,19 +13,73 @@ export interface ValidationResult<T> {
 	error?: string;
 }
 
+export interface CategoryManagementValidationOptions {
+	mode?: IncomeMode;
+	locale?: 'id' | 'en';
+}
+
 /**
  * Validates category management input mid-period.
- * Rules:
+ * Rules (with_income):
  * - At least 1 active category.
  * - Names cannot be empty or whitespace.
  * - Each percentage must be a number > 0.
  * - Total sum of percentages must equal 100%.
+ *
+ * Rules (no_income):
+ * - At least 1 active category.
+ * - Names cannot be empty or whitespace (max 100 chars).
+ * - Percentages normalized to 0 (no 100% sum check).
  */
 export function validateCategoryManagementInput(
-	categories: ManagedCategoryInput[] | null | undefined
+	categories: ManagedCategoryInput[] | null | undefined,
+	options: CategoryManagementValidationOptions = {}
 ): ValidationResult<Array<{ id?: string; name: string; percentage: number; isSavings: boolean }>> {
+	const locale = options.locale === 'en' ? 'en' : 'id';
+	const noIncome = isNoIncomeMode(options.mode);
+
 	if (!categories || !Array.isArray(categories) || categories.length === 0) {
-		return { success: false, error: 'Minimal harus memiliki satu kategori aktif.' };
+		return {
+			success: false,
+			error:
+				locale === 'en'
+					? 'Must have at least one active category.'
+					: 'Minimal harus memiliki satu kategori aktif.'
+		};
+	}
+
+	if (noIncome) {
+		const sanitized: Array<{ id?: string; name: string; percentage: number; isSavings: boolean }> =
+			[];
+
+		for (const cat of categories) {
+			const trimmedName = (cat.name ?? '').trim();
+			if (trimmedName.length === 0) {
+				return {
+					success: false,
+					error:
+						locale === 'en' ? 'Category name cannot be empty.' : 'Nama kategori tidak boleh kosong.'
+				};
+			}
+			if (trimmedName.length > 100) {
+				return {
+					success: false,
+					error:
+						locale === 'en'
+							? 'Category name cannot exceed 100 characters.'
+							: 'Nama kategori maksimal 100 karakter.'
+				};
+			}
+
+			sanitized.push({
+				id: cat.id,
+				name: trimmedName,
+				percentage: 0,
+				isSavings: Boolean(cat.isSavings)
+			});
+		}
+
+		return { success: true, data: sanitized };
 	}
 
 	let totalPercentage = 0;
@@ -33,12 +89,22 @@ export function validateCategoryManagementInput(
 	for (const cat of categories) {
 		const trimmedName = (cat.name ?? '').trim();
 		if (trimmedName.length === 0) {
-			return { success: false, error: 'Nama kategori tidak boleh kosong.' };
+			return {
+				success: false,
+				error:
+					locale === 'en' ? 'Category name cannot be empty.' : 'Nama kategori tidak boleh kosong.'
+			};
 		}
 
 		const pct = Number(cat.percentage);
 		if (Number.isNaN(pct) || cat.percentage === '' || pct <= 0) {
-			return { success: false, error: 'Persentase kategori harus lebih besar dari 0%.' };
+			return {
+				success: false,
+				error:
+					locale === 'en'
+						? 'Category percentage must be greater than 0%.'
+						: 'Persentase kategori harus lebih besar dari 0%.'
+			};
 		}
 
 		totalPercentage += pct;
@@ -55,7 +121,10 @@ export function validateCategoryManagementInput(
 		const formattedTotal = Math.round(totalPercentage * 100) / 100;
 		return {
 			success: false,
-			error: `Total persentase harus tepat 100% (saat ini: ${formattedTotal}%).`
+			error:
+				locale === 'en'
+					? `Total percentage must equal 100% (currently: ${formattedTotal}%).`
+					: `Total persentase harus tepat 100% (saat ini: ${formattedTotal}%).`
 		};
 	}
 
@@ -124,6 +193,7 @@ export interface HasCategoryChangesParams {
 	initialFrozen?: FrozenCategoryStateItem[];
 	currentFrozen?: FrozenCategoryStateItem[];
 	freezeCategoryIds?: string[];
+	mode?: IncomeMode;
 }
 
 /**
@@ -132,8 +202,8 @@ export interface HasCategoryChangesParams {
  * - New category added (id starts with 'new-' or undefined)
  * - Category marked to freeze (freezeCategoryIds > 0)
  * - Active category name modified
- * - Active category percentage modified (> 0.001 delta)
- * - Active category isSavings status modified
+ * - Active category percentage modified (> 0.001 delta, with_income only)
+ * - Active category isSavings status modified (with_income only)
  * - Frozen category name modified
  */
 export function hasCategoryChanges(params: HasCategoryChangesParams): boolean {
@@ -142,8 +212,10 @@ export function hasCategoryChanges(params: HasCategoryChangesParams): boolean {
 		currentActive = [],
 		initialFrozen = [],
 		currentFrozen = [],
-		freezeCategoryIds = []
+		freezeCategoryIds = [],
+		mode = 'with_income'
 	} = params;
+	const noIncome = isNoIncomeMode(mode);
 
 	if (freezeCategoryIds.length > 0) {
 		return true;
@@ -174,12 +246,14 @@ export function hasCategoryChanges(params: HasCategoryChangesParams): boolean {
 			return true;
 		}
 
-		if (Math.abs(Number(current.percentage) - Number(initial.percentage)) > 0.001) {
-			return true;
-		}
+		if (!noIncome) {
+			if (Math.abs(Number(current.percentage) - Number(initial.percentage)) > 0.001) {
+				return true;
+			}
 
-		if (Boolean(current.isSavings) !== Boolean(initial.isSavings)) {
-			return true;
+			if (Boolean(current.isSavings) !== Boolean(initial.isSavings)) {
+				return true;
+			}
 		}
 	}
 

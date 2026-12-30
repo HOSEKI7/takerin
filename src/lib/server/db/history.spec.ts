@@ -660,6 +660,7 @@ describe('History D1 Database Operations (Seam 2)', () => {
 				endDate: '2026-02-24',
 				payDay: 25,
 				totalIncome: 10000000,
+				incomeMode: 'with_income',
 				status: 'completed'
 			});
 
