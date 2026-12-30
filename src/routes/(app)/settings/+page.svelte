@@ -361,36 +361,42 @@
 		}
 	}
 
-	// 4. Pay Day Timing Rules & Transition Preview (Option A - Lazy Bridge Extension)
+	// 4. Pay Day Timing Rules & Transition Preview (ADR-0016 + ADR-0017)
 	// svelte-ignore state_referenced_locally
 	let newPayDay = $state(data.settings.payDay);
+	// svelte-ignore state_referenced_locally
+	let overrideDateInput = $state(data.activePeriod?.nextPayDateOverride ?? '');
 	let todayISO = $derived(
 		data.todayISO ?? formatDateISOInTimeZone(new Date(), data.notificationPreferences?.timezone)
 	);
 	let activePayDay = $derived(data.activePeriod?.payDay ?? data.settings.payDay);
 	let savedTransition = $derived(
 		data.payDayTransition ??
-			(data.activePeriod ? previewPayDayTransition(data.activePeriod, data.settings.payDay) : null)
+			(data.activePeriod
+				? previewPayDayTransition(data.activePeriod, data.settings.payDay, todayISO)
+				: null)
 	);
 	let isInTransitionLock = $derived(
 		Boolean(
 			data.isInTransitionLock ||
-			(savedTransition && savedTransition.isExtended && todayISO >= savedTransition.originalEndDate)
+			(savedTransition && savedTransition.isExtended && todayISO > savedTransition.originalEndDate)
 		)
 	);
-	let lockCutoffDate = $derived(
-		savedTransition?.originalEndDate ?? data.activePeriod?.endDate ?? ''
-	);
-	// Under Option A: changes are allowed strictly before original period endDate and outside transition lock
+	let nextPayDateISO = $derived(savedTransition?.nextPeriodStartDate ?? '');
+	// ADR-0017: routine payDay editable up through H-1 (strictly before nextPayDateISO) outside active transition lock
 	let canChangePayDay = $derived(
-		Boolean(lockCutoffDate && todayISO < lockCutoffDate && !isInTransitionLock)
+		Boolean(nextPayDateISO && todayISO < nextPayDateISO && !isInTransitionLock)
 	);
 	let livePayDayPreview = $derived.by(() => {
 		if (!data.activePeriod || !canChangePayDay) return null;
 		const parsed = Number(newPayDay);
 		if (!Number.isInteger(parsed) || parsed < 1 || parsed > 31) return null;
 		if (parsed === data.settings.payDay) return null;
-		return previewPayDayTransition(data.activePeriod, parsed);
+		return previewPayDayTransition(
+			{ ...data.activePeriod, nextPayDateOverride: null },
+			parsed,
+			todayISO
+		);
 	});
 
 	// 5. Language & Theme State
@@ -1037,6 +1043,99 @@
 				{t('settings.subtitle')}
 			</p>
 
+			{#if savedTransition?.isOneTimeOverride && data.activePeriod?.nextPayDateOverride}
+				<div
+					data-testid="settings-payday-override-panel"
+					class="mt-6 rounded-lg border border-forest-ink/25 bg-linen-mist/40 p-4 dark:border-lime-voltage/35 dark:bg-spruce/30"
+				>
+					<div class="flex flex-wrap items-start justify-between gap-3">
+						<div>
+							<h3 class="text-sm font-bold text-forest-ink dark:text-lime-voltage">
+								{t('settings.payDayOverrideBadge')}
+							</h3>
+							<p class="mt-1 text-xs leading-relaxed text-forest-ink/90 dark:text-linen-mist">
+								{t('settings.payDayOverrideNotice', {
+									date: formatDate(data.activePeriod.nextPayDateOverride, getLocale()),
+									end: formatDate(savedTransition.effectiveEndDate, getLocale()),
+									routineDay: data.settings.payDay
+								})}
+							</p>
+						</div>
+						<span
+							class="shrink-0 rounded-full bg-forest-ink px-2.5 py-0.5 text-xs font-semibold text-paper dark:bg-lime-voltage dark:text-forest-ink"
+						>
+							{formatDate(data.activePeriod.nextPayDateOverride, getLocale())}
+						</span>
+					</div>
+
+					{#if data.overrideEditBounds}
+						<form
+							method="POST"
+							action="?/updatePayDateOverride"
+							use:enhance={() => {
+								return async ({ result, update }) => {
+									await update({ reset: false });
+									if (result.type === 'success') {
+										overrideDateInput = data.activePeriod?.nextPayDateOverride ?? '';
+										notifySuccess(
+											t('notifications.toast.settingsSavedTitle'),
+											((result.data as Record<string, unknown> | undefined)?.settingsMessage as
+												string | undefined) ?? t('settings.payDayOverrideSaved')
+										);
+									}
+								};
+							}}
+							class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+						>
+							<div class="flex-1 sm:max-w-xs">
+								<label
+									for="settings-payday-override"
+									class="block text-xs font-semibold text-forest-ink dark:text-linen-mist"
+								>
+									{t('settings.payDayOverrideLabel')}
+								</label>
+								<input
+									id="settings-payday-override"
+									name="newPayDate"
+									type="date"
+									min={data.overrideEditBounds.minDate}
+									max={data.overrideEditBounds.maxDate}
+									bind:value={overrideDateInput}
+									required
+									class="mt-1 w-full rounded-[10px] border border-pebble bg-paper px-3 py-2 text-xs text-obsidian tabular-nums focus:border-forest-ink focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-paper dark:focus:border-lime-voltage"
+								/>
+								<p class="mt-1 text-[11px] text-slate dark:text-pebble">
+									{t('settings.payDayOverrideHelp', {
+										min: formatDate(data.overrideEditBounds.minDate, getLocale()),
+										max: formatDate(data.overrideEditBounds.maxDate, getLocale())
+									})}
+								</p>
+							</div>
+							<div class="flex flex-wrap items-center gap-2">
+								<Button type="submit" name="intent" value="update" variant="primary" size="sm">
+									{t('settings.payDayOverrideSave')}
+								</Button>
+								{#if data.overrideEditBounds.canRevert}
+									<Button
+										type="submit"
+										name="intent"
+										value="revert"
+										variant="secondary"
+										size="sm"
+										formnovalidate
+										data-testid="btn-revert-payday-override"
+									>
+										{t('settings.payDayOverrideRevert', {
+											date: formatDate(data.overrideEditBounds.baseUpcomingPayDate, getLocale())
+										})}
+									</Button>
+								{/if}
+							</div>
+						</form>
+					{/if}
+				</div>
+			{/if}
+
 			<form
 				method="POST"
 				action="?/updateSettings"
@@ -1045,6 +1144,7 @@
 						await update({ reset: false });
 						if (result.type === 'success') {
 							newPayDay = data.settings.payDay;
+							overrideDateInput = data.activePeriod?.nextPayDateOverride ?? '';
 							notifySuccess(
 								t('notifications.toast.settingsSavedTitle'),
 								t('notifications.toast.settingsSavedDesc')
@@ -1100,7 +1200,7 @@
 						</span>
 					</div>
 
-					{#if savedTransition?.hasScheduledPayDayChange}
+					{#if savedTransition?.hasScheduledPayDayChange && !savedTransition?.isOneTimeOverride}
 						<div
 							data-testid="payday-pending-notice"
 							class="mt-3 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"

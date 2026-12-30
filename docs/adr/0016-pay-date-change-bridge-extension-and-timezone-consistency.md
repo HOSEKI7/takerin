@@ -41,3 +41,4 @@ Pada kasus produksi Desember 2026:
 
 - **Positif**: Tidak ada lagi periode *overlap* atau siklus mini beberapa hari saat mengubah **Tanggal Gajian**; pengguna mendapat pratinjau jelas di `/settings`; batas H-1 dan rollover sinkron dengan zona waktu pengguna.
 - **Migrasi Production**: Sebelum menerapkan `drizzle/0014_single_active_period_index.sql` ke database production (`takerin-db-prod`), wajib memastikan tidak ada baris ganda dengan `status = 'active'` per `user_id`.
+- **Pembaruan Terkait**: Untuk modal **Konfirmasi Tanggal Gajian** (H-3 s/d H-1), *one-time override* (`next_pay_date_override`), pembaruan eager `end_date`, dan pembukaan perubahan **Tanggal Gajian** hingga akhir H-1, lihat [ADR-0017](./0017-pay-date-confirmation-gate-and-one-time-override.md).

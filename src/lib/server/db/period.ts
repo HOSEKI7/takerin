@@ -200,6 +200,8 @@ export async function ensureActivePeriod(
 		status: 'active',
 		aiSummary: null,
 		incomeConfirmedAt: null,
+		payDateConfirmedFor: null,
+		nextPayDateOverride: null,
 		createdAt: effectiveNow
 	};
 
@@ -417,4 +419,156 @@ export async function getPeriodIncomeSources(d1: D1Database, userId: string, per
 		.select()
 		.from(schema.incomeSource)
 		.where(and(eq(schema.incomeSource.userId, userId), eq(schema.incomeSource.periodId, periodId)));
+}
+
+export type ConfirmOrDelayPayDateDecision =
+	| { mode: 'keep'; targetPayDate: string }
+	| { mode: 'revert_override'; targetPayDate: string; newEndDate: string }
+	| { mode: 'delay_once'; targetPayDate: string; newEndDate: string }
+	| { mode: 'delay_forever'; payDay: number; targetPayDate: string; newEndDate: string };
+
+export interface ConfirmOrDelayPayDateResult {
+	success: true;
+	mode: ConfirmOrDelayPayDateDecision['mode'];
+	targetPayDate: string;
+	endDate: string;
+	payDay?: number;
+	nextPayDateOverride: string | null;
+	payDateConfirmedFor: string;
+}
+
+/**
+ * Atomically records a user's H-3..H-1 Pay Date Confirmation or adjustment in D1.
+ * - 'keep': marks the upcoming pay date as confirmed without shifting dates.
+ * - 'delay_once': stores a one-time next_pay_date_override and eagerly extends end_date.
+ * - 'revert_override': clears next_pay_date_override and restores end_date to routine cycle.
+ * - 'delay_forever': updates user_settings.pay_day, clears any override, and eagerly extends end_date.
+ */
+export async function confirmOrDelayPayDate(
+	d1: D1Database,
+	userId: string,
+	periodId: string,
+	decision: ConfirmOrDelayPayDateDecision,
+	now: Date = new Date()
+): Promise<ConfirmOrDelayPayDateResult> {
+	const db = getDb(d1);
+
+	const periods = await db
+		.select()
+		.from(schema.monthlyPeriod)
+		.where(
+			and(
+				eq(schema.monthlyPeriod.id, periodId),
+				eq(schema.monthlyPeriod.userId, userId),
+				eq(schema.monthlyPeriod.status, 'active')
+			)
+		)
+		.limit(1);
+
+	const activePeriod = periods[0];
+	if (!activePeriod) {
+		throw new Error('Periode Bulan tidak ditemukan atau tidak aktif.');
+	}
+
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const batchStatements: any[] = [];
+	let endDate = activePeriod.endDate;
+	let nextPayDateOverride: string | null = activePeriod.nextPayDateOverride ?? null;
+	const payDateConfirmedFor = decision.targetPayDate;
+	let updatedPayDay: number | undefined;
+
+	if (decision.mode === 'keep') {
+		batchStatements.push(
+			db
+				.update(schema.monthlyPeriod)
+				.set({ payDateConfirmedFor })
+				.where(
+					and(
+						eq(schema.monthlyPeriod.id, periodId),
+						eq(schema.monthlyPeriod.userId, userId),
+						eq(schema.monthlyPeriod.status, 'active')
+					)
+				)
+		);
+	} else if (decision.mode === 'delay_once') {
+		endDate = decision.newEndDate;
+		nextPayDateOverride = decision.targetPayDate;
+		batchStatements.push(
+			db
+				.update(schema.monthlyPeriod)
+				.set({
+					endDate,
+					nextPayDateOverride,
+					payDateConfirmedFor
+				})
+				.where(
+					and(
+						eq(schema.monthlyPeriod.id, periodId),
+						eq(schema.monthlyPeriod.userId, userId),
+						eq(schema.monthlyPeriod.status, 'active')
+					)
+				)
+		);
+	} else if (decision.mode === 'revert_override') {
+		endDate = decision.newEndDate;
+		nextPayDateOverride = null;
+		batchStatements.push(
+			db
+				.update(schema.monthlyPeriod)
+				.set({
+					endDate,
+					nextPayDateOverride: null,
+					payDateConfirmedFor
+				})
+				.where(
+					and(
+						eq(schema.monthlyPeriod.id, periodId),
+						eq(schema.monthlyPeriod.userId, userId),
+						eq(schema.monthlyPeriod.status, 'active')
+					)
+				)
+		);
+	} else {
+		endDate = decision.newEndDate;
+		nextPayDateOverride = null;
+		updatedPayDay = decision.payDay;
+		batchStatements.push(
+			db
+				.update(schema.userSettings)
+				.set({
+					payDay: decision.payDay,
+					updatedAt: now
+				})
+				.where(eq(schema.userSettings.userId, userId))
+		);
+		batchStatements.push(
+			db
+				.update(schema.monthlyPeriod)
+				.set({
+					endDate,
+					nextPayDateOverride: null,
+					payDateConfirmedFor
+				})
+				.where(
+					and(
+						eq(schema.monthlyPeriod.id, periodId),
+						eq(schema.monthlyPeriod.userId, userId),
+						eq(schema.monthlyPeriod.status, 'active')
+					)
+				)
+		);
+	}
+
+	await db.batch(batchStatements as [(typeof batchStatements)[0], ...typeof batchStatements]);
+	invalidateActivePeriodCache(userId);
+
+	return {
+		success: true,
+		mode: decision.mode,
+		targetPayDate: decision.targetPayDate,
+		endDate,
+		...(updatedPayDay !== undefined ? { payDay: updatedPayDay } : {}),
+		nextPayDateOverride,
+		payDateConfirmedFor
+	};
 }

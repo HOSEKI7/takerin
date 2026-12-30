@@ -34,3 +34,4 @@ Sebelumnya, tabel `income_source` hanya terikat pada pengguna (`user_id`) tanpa 
 
 * **Positif**: Detail pemasukan historis tersimpan abadi per bulan, pengguna bebas menyesuaikan penghasilan fleksibel kapan saja sebelum H-1, dan kalkulasi saldo kategori tetap konsisten secara dinamis.
 * **Trade-off Database**: Membutuhkan migrasi skema tabel `income_source` untuk menyertakan `period_id` serta penyesuaian query di onboarding, period transition, dan history.
+* **Pembaruan Terkait**: Aturan penguncian **Sumber Pemasukan** tetap berlaku di **effective H-1** (`effectiveEndDate`), sementara penguncian perubahan **Tanggal Gajian** diperbarui hingga akhir H-1 pada [ADR-0017](./0017-pay-date-confirmation-gate-and-one-time-override.md).

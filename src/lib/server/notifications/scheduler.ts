@@ -39,6 +39,8 @@ export interface ActivePeriodSnapshot {
 	endDate: string;
 	payDay: number;
 	incomeConfirmedAt: Date | null;
+	payDateConfirmedFor?: string | null;
+	nextPayDateOverride?: string | null;
 }
 
 export interface ProcessScheduledNotificationsOptions extends DispatchExecutionOptions {
@@ -196,7 +198,7 @@ export function evaluateScheduledRulesForUser(
 	if (activePeriod) {
 		const transition = resolvePeriodTransition(activePeriod, candidate.payDay, localDateISO);
 		if (transition.action === 'keep') {
-			const preview = previewPayDayTransition(activePeriod, candidate.payDay);
+			const preview = previewPayDayTransition(activePeriod, candidate.payDay, localDateISO);
 			cycleStartDate = activePeriod.startDate;
 			cycleEndDate = preview.effectiveEndDate;
 		} else if (transition.action === 'extend') {
@@ -244,14 +246,14 @@ export function evaluateScheduledRulesForUser(
 		if (localHour === LOCK_H2_TRIGGER_HOUR && localDateISO === hMinusTwoISO) {
 			events.push({
 				userId,
-				eventKey: `lock_h2:${effectiveStartDate}`,
+				eventKey: `lock_h2:${effectiveStartDate}:${effectiveEndDate}`,
 				type: 'h_minus_two_lock',
 				data: {
 					lockDate: effectiveEndDate,
 					cycleStartDate: effectiveStartDate
 				},
 				actionUrl: '/incomes',
-				tag: `lock_h2_${effectiveStartDate}`,
+				tag: `lock_h2_${effectiveStartDate}_${effectiveEndDate}`,
 				urgency: 'high',
 				preferences
 			});
@@ -260,14 +262,14 @@ export function evaluateScheduledRulesForUser(
 		if (localHour === LOCK_H1_TRIGGER_HOUR && localDateISO === effectiveEndDate) {
 			events.push({
 				userId,
-				eventKey: `lock_h1:${effectiveStartDate}`,
+				eventKey: `lock_h1:${effectiveStartDate}:${effectiveEndDate}`,
 				type: 'h_minus_one_lock',
 				data: {
 					endDate: effectiveEndDate,
 					cycleStartDate: effectiveStartDate
 				},
 				actionUrl: '/dashboard',
-				tag: `lock_h1_${effectiveStartDate}`,
+				tag: `lock_h1_${effectiveStartDate}_${effectiveEndDate}`,
 				urgency: 'normal',
 				preferences
 			});
@@ -428,7 +430,9 @@ export async function processScheduledNotifications(
 				startDate: schema.monthlyPeriod.startDate,
 				endDate: schema.monthlyPeriod.endDate,
 				payDay: schema.monthlyPeriod.payDay,
-				incomeConfirmedAt: schema.monthlyPeriod.incomeConfirmedAt
+				incomeConfirmedAt: schema.monthlyPeriod.incomeConfirmedAt,
+				payDateConfirmedFor: schema.monthlyPeriod.payDateConfirmedFor,
+				nextPayDateOverride: schema.monthlyPeriod.nextPayDateOverride
 			})
 			.from(schema.monthlyPeriod)
 			.where(
@@ -461,7 +465,9 @@ export async function processScheduledNotifications(
 				startDate: periodRow.startDate,
 				endDate: periodRow.endDate,
 				payDay: periodRow.payDay,
-				incomeConfirmedAt: periodRow.incomeConfirmedAt
+				incomeConfirmedAt: periodRow.incomeConfirmedAt,
+				payDateConfirmedFor: periodRow.payDateConfirmedFor,
+				nextPayDateOverride: periodRow.nextPayDateOverride
 			});
 		}
 	}

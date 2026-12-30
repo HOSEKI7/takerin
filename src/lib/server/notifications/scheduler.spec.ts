@@ -151,7 +151,7 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 				false
 			);
 			expect(h2Events.map((e) => [e.type, e.eventKey])).toEqual([
-				['h_minus_two_lock', 'lock_h2:2027-01-31']
+				['h_minus_two_lock', 'lock_h2:2027-01-31:2027-02-27']
 			]);
 
 			const h1Events = evaluateScheduledRulesForUser(
@@ -171,7 +171,7 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 				false
 			);
 			expect(h1Events.map((e) => [e.type, e.eventKey])).toEqual([
-				['h_minus_one_lock', 'lock_h1:2027-01-31']
+				['h_minus_one_lock', 'lock_h1:2027-01-31:2027-02-27']
 			]);
 
 			// PayDay 29 & 30 in non-leap February 2027 clamp similarly to Feb 28
@@ -208,7 +208,7 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 					false
 				);
 				expect(nonLeapH1.map((e) => [e.type, e.eventKey])).toEqual([
-					['h_minus_one_lock', `lock_h1:2027-01-${payDay}`]
+					['h_minus_one_lock', `lock_h1:2027-01-${payDay}:2027-02-27`]
 				]);
 			}
 
@@ -245,7 +245,7 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 				false
 			);
 			expect(leapH2.map((e) => [e.type, e.eventKey])).toEqual([
-				['h_minus_two_lock', 'lock_h2:2028-01-30']
+				['h_minus_two_lock', 'lock_h2:2028-01-30:2028-02-28']
 			]);
 
 			const leapH1 = evaluateScheduledRulesForUser(
@@ -265,7 +265,52 @@ describe('Scheduled Notification Timezone & Rule Engine', () => {
 				false
 			);
 			expect(leapH1.map((e) => [e.type, e.eventKey])).toEqual([
-				['h_minus_one_lock', 'lock_h1:2028-01-30']
+				['h_minus_one_lock', 'lock_h1:2028-01-30:2028-02-28']
+			]);
+
+			// One-time delay shifts H-2/H-1 lock alerts and produces distinct eventKeys (ADR-0017)
+			const delayedH2 = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-delay',
+					payDay: 1,
+					preferences: prefs,
+					localDateISO: '2027-01-03',
+					localHour: 18
+				},
+				{
+					startDate: '2026-12-01',
+					endDate: '2027-01-04',
+					payDay: 1,
+					incomeConfirmedAt: new Date('2026-12-01T02:00:00Z'),
+					nextPayDateOverride: '2027-01-05',
+					payDateConfirmedFor: '2027-01-05'
+				},
+				false
+			);
+			expect(delayedH2.map((e) => [e.type, e.eventKey])).toEqual([
+				['h_minus_two_lock', 'lock_h2:2026-12-01:2027-01-04']
+			]);
+
+			const delayedH1 = evaluateScheduledRulesForUser(
+				{
+					userId: 'u-delay',
+					payDay: 1,
+					preferences: prefs,
+					localDateISO: '2027-01-04',
+					localHour: 9
+				},
+				{
+					startDate: '2026-12-01',
+					endDate: '2027-01-04',
+					payDay: 1,
+					incomeConfirmedAt: new Date('2026-12-01T02:00:00Z'),
+					nextPayDateOverride: '2027-01-05',
+					payDateConfirmedFor: '2027-01-05'
+				},
+				false
+			);
+			expect(delayedH1.map((e) => [e.type, e.eventKey])).toEqual([
+				['h_minus_one_lock', 'lock_h1:2026-12-01:2027-01-04']
 			]);
 
 			// Cycle day 7 triggers payday reminder, cycle day 8 stops cleanly

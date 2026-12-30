@@ -184,7 +184,7 @@ describe('App Route Group & Centralized Layout (Issue #26)', () => {
 		expect(content).toContain('<IncomeConfirmationModal');
 		expect(content).toContain('showIncomeGate');
 		expect(content).toContain('data.incomeSources');
-		expect(content).toContain('inert={showIncomeGate');
+		expect(content).toContain('inert={isBlockingGateActive');
 		expect(content).toContain('beforeNavigate');
 		expect(content).toContain("type === 'link' || type === 'popstate'");
 	});
@@ -443,5 +443,17 @@ describe('App Route Group & Centralized Layout (Issue #26)', () => {
 			// Avatar is clickable to open drawer
 			expect(mobileNavContent).toContain('toggleDrawer');
 		});
+	});
+
+	it('integrates PayDateConfirmationModal with priority and route exclusions in (app)/+layout.svelte (ADR-0017)', () => {
+		const layoutPath = path.join(appDir, '+layout.svelte');
+		const content = fs.readFileSync(layoutPath, 'utf-8');
+
+		expect(content).toContain('<PayDateConfirmationModal');
+		expect(content).toContain('actionUrl="/dashboard?/confirmPayDate"');
+		expect(content).toContain("page.url.pathname.startsWith('/settings')");
+		expect(content).toContain('!showIncomeGate && !isPayDateExcludedRoute');
+		expect(content).toContain('!showPayDateGate');
+		expect(content).toContain('isBlockingGateActive = $derived(showIncomeGate || showPayDateGate)');
 	});
 });

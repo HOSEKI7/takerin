@@ -2,7 +2,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from './index';
 import { user, userSettings, incomeSource, monthlyPeriod, category, expense } from './schema';
-import { ensureActivePeriod, confirmPeriodIncome, getPeriodIncomeSources } from './period';
+import {
+	ensureActivePeriod,
+	confirmPeriodIncome,
+	confirmOrDelayPayDate,
+	getPeriodIncomeSources
+} from './period';
 import fs from 'node:fs';
 import path from 'node:path';
 import { eq, and } from 'drizzle-orm';
@@ -722,6 +727,180 @@ describe('Period Lifecycle D1 Database Operations (Seam 2)', () => {
 			expect(resA.period?.id).toBe(activeRows[0].id);
 			expect(resB.period?.id).toBe(activeRows[0].id);
 			expect([resA.transitioned, resB.transitioned].filter(Boolean)).toHaveLength(1);
+		});
+	});
+
+	describe('confirmOrDelayPayDate & One-Time Override Lifecycle (ADR-0017)', () => {
+		it('confirms unchanged pay date once without changing endDate or userSettings.payDay', async () => {
+			const now = new Date('2026-12-29T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-confirm-keep',
+				userId: testUserId,
+				payDay: 1,
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-confirm-keep',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 5000000,
+				status: 'active',
+				incomeConfirmedAt: now,
+				createdAt: now
+			});
+
+			const res = await confirmOrDelayPayDate(proxy.env.DB, testUserId, 'p-confirm-keep', {
+				mode: 'keep',
+				targetPayDate: '2027-01-01'
+			});
+
+			expect(res).toMatchObject({
+				success: true,
+				mode: 'keep',
+				endDate: '2026-12-31',
+				payDateConfirmedFor: '2027-01-01',
+				nextPayDateOverride: null
+			});
+
+			const [row] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, 'p-confirm-keep'));
+			expect(row.payDateConfirmedFor).toBe('2027-01-01');
+			expect(row.nextPayDateOverride).toBeNull();
+			expect(row.endDate).toBe('2026-12-31');
+		});
+
+		it('delays once to Jan 5 eagerly, preserves routine payDay=1 on rollover, and supports reverting', async () => {
+			const now = new Date('2026-12-29T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-delay-once',
+				userId: testUserId,
+				payDay: 1,
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-delay-once',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 5000000,
+				status: 'active',
+				incomeConfirmedAt: now,
+				createdAt: now
+			});
+
+			await confirmOrDelayPayDate(proxy.env.DB, testUserId, 'p-delay-once', {
+				mode: 'delay_once',
+				targetPayDate: '2027-01-05',
+				newEndDate: '2027-01-04'
+			});
+
+			const [updated] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, 'p-delay-once'));
+			expect(updated.endDate).toBe('2027-01-04');
+			expect(updated.nextPayDateOverride).toBe('2027-01-05');
+			expect(updated.payDateConfirmedFor).toBe('2027-01-05');
+
+			const [settingsRow] = await db
+				.select()
+				.from(userSettings)
+				.where(eq(userSettings.userId, testUserId));
+			expect(settingsRow.payDay).toBe(1);
+
+			// On Jan 2, stays active (no premature rollover)
+			const jan2 = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2027-01-02T05:00:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(jan2.transitioned).toBe(false);
+			expect(jan2.period?.id).toBe('p-delay-once');
+
+			// On Jan 5, rolls over cleanly to Jan 5..Jan 31 with routine payDay = 1 and cleared flags
+			const jan5 = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2027-01-05T05:00:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(jan5.transitioned).toBe(true);
+			expect(jan5.period?.startDate).toBe('2027-01-05');
+			expect(jan5.period?.endDate).toBe('2027-01-31');
+			expect(jan5.period?.payDay).toBe(1);
+			expect(jan5.period?.nextPayDateOverride).toBeNull();
+			expect(jan5.period?.payDateConfirmedFor).toBeNull();
+			expect(jan5.period?.incomeConfirmedAt).toBeNull();
+		});
+
+		it('delays forever to payDay 5 atomically updating user_settings and clearing overrides', async () => {
+			const now = new Date('2026-12-29T05:00:00.000Z');
+			await db.insert(userSettings).values({
+				id: 'set-delay-forever',
+				userId: testUserId,
+				payDay: 1,
+				language: 'id',
+				theme: 'light',
+				createdAt: now,
+				updatedAt: now
+			});
+			await db.insert(monthlyPeriod).values({
+				id: 'p-delay-forever',
+				userId: testUserId,
+				startDate: '2026-12-01',
+				endDate: '2026-12-31',
+				payDay: 1,
+				totalIncome: 5000000,
+				status: 'active',
+				incomeConfirmedAt: now,
+				nextPayDateOverride: '2027-01-03',
+				createdAt: now
+			});
+
+			const res = await confirmOrDelayPayDate(proxy.env.DB, testUserId, 'p-delay-forever', {
+				mode: 'delay_forever',
+				payDay: 5,
+				targetPayDate: '2027-01-05',
+				newEndDate: '2027-01-04'
+			});
+
+			expect(res.payDay).toBe(5);
+			const [settingsRow] = await db
+				.select()
+				.from(userSettings)
+				.where(eq(userSettings.userId, testUserId));
+			expect(settingsRow.payDay).toBe(5);
+
+			const [periodRow] = await db
+				.select()
+				.from(monthlyPeriod)
+				.where(eq(monthlyPeriod.id, 'p-delay-forever'));
+			expect(periodRow.endDate).toBe('2027-01-04');
+			expect(periodRow.nextPayDateOverride).toBeNull();
+			expect(periodRow.payDateConfirmedFor).toBe('2027-01-05');
+
+			const jan5 = await ensureActivePeriod(
+				proxy.env.DB,
+				testUserId,
+				new Date('2027-01-05T05:00:00.000Z'),
+				'Asia/Jakarta'
+			);
+			expect(jan5.transitioned).toBe(true);
+			expect(jan5.period?.startDate).toBe('2027-01-05');
+			expect(jan5.period?.endDate).toBe('2027-02-04');
+			expect(jan5.period?.payDay).toBe(5);
 		});
 	});
 });

@@ -182,6 +182,43 @@ describe('Settings Route Server Logic & Export Endpoints (Seam 4)', () => {
 				/transition extension|next active Pay Date/i
 			);
 		});
+
+		it('syncs active period endDate and clears one-time override when changing routine payDay', async () => {
+			vi.spyOn(settingsDb, 'getUserSettingsWithProfile').mockResolvedValueOnce({
+				user: mockUser,
+				settings: { payDay: 1, language: 'id', theme: 'light' },
+				activePeriod: {
+					id: 'p1',
+					startDate: '2026-12-01',
+					endDate: '2027-01-04',
+					payDay: 1,
+					nextPayDateOverride: '2027-01-05',
+					payDateConfirmedFor: '2027-01-05'
+				}
+			});
+
+			const spy = vi.spyOn(settingsDb, 'updateUserSettings').mockResolvedValueOnce();
+			const formData = new FormData();
+			formData.set('payDay', '5');
+
+			const result = await actions.updateSettings({
+				request: new Request('http://localhost/settings', { method: 'POST', body: formData }),
+				locals: { user: mockUser },
+				platform: { env: { DB: {} as unknown as D1Database } },
+				cookies: { set: vi.fn(), get: vi.fn().mockReturnValue('en') }
+			} as unknown as Parameters<typeof actions.updateSettings>[0]);
+
+			expect(spy).toHaveBeenCalledWith(expect.anything(), mockUserId, {
+				payDay: 5,
+				activePeriodSync: {
+					periodId: 'p1',
+					endDate: '2027-01-04',
+					nextPayDateOverride: null,
+					payDateConfirmedFor: '2027-01-05'
+				}
+			});
+			expect((result as { success?: boolean })?.success).toBe(true);
+		});
 	});
 
 	describe('actions.deleteAccount', () => {

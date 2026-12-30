@@ -142,6 +142,8 @@ export const monthlyPeriod = sqliteTable(
 		status: text('status').notNull().default('active'),
 		aiSummary: text('ai_summary'),
 		incomeConfirmedAt: integer('income_confirmed_at', { mode: 'timestamp' }),
+		payDateConfirmedFor: text('pay_date_confirmed_for'),
+		nextPayDateOverride: text('next_pay_date_override'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
 	},
 	(table) => [

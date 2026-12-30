@@ -40,6 +40,7 @@ export interface DashboardPeriod {
 	payDay: number;
 	totalIncome: number;
 	status: string;
+	nextPayDateOverride?: string | null;
 }
 
 export interface DashboardData {
@@ -181,7 +182,8 @@ export async function getDashboardData(
 			endDate: currentPeriod.endDate,
 			payDay: currentPeriod.payDay,
 			totalIncome: currentPeriod.totalIncome,
-			status: currentPeriod.status
+			status: currentPeriod.status,
+			nextPayDateOverride: currentPeriod.nextPayDateOverride ?? null
 		},
 		summary,
 		categories: dashboardCategories,

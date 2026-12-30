@@ -1,4 +1,6 @@
 export const DEFAULT_TIMEZONE = 'Asia/Jakarta';
+export const PAY_DATE_CONFIRM_WINDOW_DAYS = 3;
+export const MAX_ONE_TIME_PAY_DATE_DELAY_DAYS = 20;
 const MS_PER_DAY = 86_400_000;
 
 /**
@@ -12,21 +14,70 @@ export interface PeriodWindowInput {
 	startDate: string;
 	endDate: string;
 	payDay: number;
+	incomeConfirmedAt?: Date | string | null;
+	nextPayDateOverride?: string | null;
+	payDateConfirmedFor?: string | null;
 }
 
 export interface PayDayTransitionPreview {
 	originalEndDate: string;
+	baseUpcomingPayDate: string;
 	effectiveEndDate: string;
 	nextPeriodStartDate: string;
 	isExtended: boolean;
 	isPendingChange: boolean;
+	isOneTimeOverride: boolean;
 	hasScheduledPayDayChange: boolean;
+	daysUntilNextPayDate?: number;
 }
+
+export interface PayDateConfirmationGateState {
+	shouldPrompt: boolean;
+	upcomingPayDate: string;
+	baseUpcomingPayDate: string;
+	effectiveEndDate: string;
+	originalEndDate: string;
+	daysUntilPayDate: number;
+	isAlreadyConfirmed: boolean;
+	isOneTimeOverride: boolean;
+	isInTransition: boolean;
+	routinePayDay: number;
+	activePeriodPayDay: number;
+	minOneTimeDate: string;
+	maxOneTimeDate: string;
+}
+
+export type PayDateConfirmationMode = 'keep' | 'delay_once' | 'delay_forever';
+
+export type ValidatePayDateConfirmationResult =
+	| { valid: true; mode: 'keep'; targetPayDate: string }
+	| { valid: true; mode: 'revert_override'; targetPayDate: string; newEndDate: string }
+	| { valid: true; mode: 'delay_once'; targetPayDate: string; newEndDate: string }
+	| {
+			valid: true;
+			mode: 'delay_forever';
+			payDay: number;
+			targetPayDate: string;
+			newEndDate: string;
+	  }
+	| { valid: false; error: string };
 
 export type PeriodTransitionDecision =
 	| { action: 'keep' }
 	| { action: 'extend'; newEndDate: string }
 	| { action: 'rollover'; startDate: string; endDate: string; payDay: number };
+
+/**
+ * Checks whether a value is a real calendar date formatted as 'YYYY-MM-DD'.
+ */
+export function isValidISODate(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const [y, m, d] = value.split('-').map((part) => Number(part));
+	if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+	const check = new Date(Date.UTC(y, m - 1, d));
+	return !Number.isNaN(check.getTime()) && check.toISOString().slice(0, 10) === value;
+}
 
 /**
  * Checks whether a string is a valid IANA time zone identifier.
@@ -207,28 +258,253 @@ export function calculateCurrentPeriodDates(
 }
 
 /**
- * Previews how a pending or saved `targetPayDay` affects the currently active period
- * under Lazy Bridge Extension: never truncates or overlaps the current cycle.
+ * Previews how a pending or saved `targetPayDay` (or active `nextPayDateOverride`)
+ * affects the currently active period under Bridge Extension: never truncates or overlaps.
+ *
+ * When `todayISO` is provided and `todayISO <= originalEndDate`, anchors routine
+ * transitions from `originalEndDate + 1` so an eager `end_date` update can be reverted cleanly.
  */
 export function previewPayDayTransition(
 	activePeriod: PeriodWindowInput,
-	targetPayDay: number
+	targetPayDay: number,
+	todayISO?: string
 ): PayDayTransitionPreview {
 	const originalEndDate = calculateCycleEndDate(activePeriod.startDate, activePeriod.payDay);
-	const candidateNextStart = addDaysISO(activePeriod.endDate, 1);
-	const nextPeriodStartDate = getFirstPayDateOnOrAfter(candidateNextStart, targetPayDay);
-	const effectiveEndDate = addDaysISO(nextPeriodStartDate, -1);
-	const isExtended = activePeriod.endDate > originalEndDate;
+	const originalNextStart = addDaysISO(originalEndDate, 1);
 	const hasScheduledPayDayChange = targetPayDay !== activePeriod.payDay;
-	const isPendingChange = hasScheduledPayDayChange && effectiveEndDate > activePeriod.endDate;
+	const isExtended = activePeriod.endDate > originalEndDate;
+	const baseUpcomingPayDate = getFirstPayDateOnOrAfter(originalNextStart, targetPayDay);
 
-	return {
+	const overrideDate = isValidISODate(activePeriod.nextPayDateOverride)
+		? activePeriod.nextPayDateOverride
+		: null;
+	let nextPeriodStartDate: string;
+
+	if (overrideDate) {
+		nextPeriodStartDate = overrideDate;
+	} else {
+		const anchor =
+			todayISO && todayISO <= originalEndDate
+				? originalNextStart
+				: addDaysISO(activePeriod.endDate, 1);
+		nextPeriodStartDate = getFirstPayDateOnOrAfter(anchor, targetPayDay);
+	}
+
+	const effectiveEndDate = addDaysISO(nextPeriodStartDate, -1);
+	const isOneTimeOverride = overrideDate !== null;
+	const isPendingChange =
+		(hasScheduledPayDayChange || isOneTimeOverride) && effectiveEndDate > activePeriod.endDate;
+
+	const preview: PayDayTransitionPreview = {
 		originalEndDate,
+		baseUpcomingPayDate,
 		effectiveEndDate,
 		nextPeriodStartDate,
 		isExtended,
 		isPendingChange,
+		isOneTimeOverride,
 		hasScheduledPayDayChange
+	};
+
+	if (todayISO && isValidISODate(todayISO)) {
+		preview.daysUntilNextPayDate = diffDaysISO(nextPeriodStartDate, todayISO);
+	}
+
+	return preview;
+}
+
+/**
+ * Evaluates whether the blocking H-3..H-1 Pay Date Confirmation modal should open.
+ * Only prompts when monthly income for the active period is already confirmed,
+ * today is within 1..3 days before the upcoming pay date, and that pay date has not
+ * yet been confirmed on the active monthly_period record.
+ */
+export function evaluatePayDateConfirmationGate(
+	activePeriod: PeriodWindowInput | null | undefined,
+	routinePayDay: number,
+	todayISO: string
+): PayDateConfirmationGateState | null {
+	if (!activePeriod || !isValidISODate(todayISO)) return null;
+
+	const preview = previewPayDayTransition(activePeriod, routinePayDay, todayISO);
+	const daysUntilPayDate = diffDaysISO(preview.nextPeriodStartDate, todayISO);
+	const isAlreadyConfirmed = activePeriod.payDateConfirmedFor === preview.nextPeriodStartDate;
+	const inWindow = daysUntilPayDate >= 1 && daysUntilPayDate <= PAY_DATE_CONFIRM_WINDOW_DAYS;
+	const hasConfirmedIncome =
+		activePeriod.incomeConfirmedAt !== null && activePeriod.incomeConfirmedAt !== undefined;
+
+	const minAnchor = preview.nextPeriodStartDate > todayISO ? preview.nextPeriodStartDate : todayISO;
+	const minOneTimeDate = addDaysISO(minAnchor, 1);
+	const maxOneTimeDate = addDaysISO(preview.baseUpcomingPayDate, MAX_ONE_TIME_PAY_DATE_DELAY_DAYS);
+
+	return {
+		shouldPrompt: hasConfirmedIncome && inWindow && !isAlreadyConfirmed,
+		upcomingPayDate: preview.nextPeriodStartDate,
+		baseUpcomingPayDate: preview.baseUpcomingPayDate,
+		effectiveEndDate: preview.effectiveEndDate,
+		originalEndDate: preview.originalEndDate,
+		daysUntilPayDate,
+		isAlreadyConfirmed,
+		isOneTimeOverride: preview.isOneTimeOverride,
+		isInTransition: preview.isExtended && todayISO > preview.originalEndDate,
+		routinePayDay,
+		activePeriodPayDay: activePeriod.payDay,
+		minOneTimeDate,
+		maxOneTimeDate
+	};
+}
+
+export interface ValidatePayDateConfirmationOptions {
+	locale?: 'id' | 'en';
+	/** Allows shortening or reverting an active one-time override back to the base upcoming pay date (used in /settings). */
+	allowShortenOrRevert?: boolean;
+}
+
+/**
+ * Validates input submitted from the H-3..H-1 Pay Date Confirmation modal or /settings override editor.
+ */
+export function validatePayDateConfirmationInput(
+	activePeriod: PeriodWindowInput,
+	routinePayDay: number,
+	todayISO: string,
+	input: {
+		mode?: unknown;
+		newPayDate?: unknown;
+		newPayDay?: unknown;
+	},
+	options: ValidatePayDateConfirmationOptions = {}
+): ValidatePayDateConfirmationResult {
+	const locale = options.locale === 'en' ? 'en' : 'id';
+	const preview = previewPayDayTransition(activePeriod, routinePayDay, todayISO);
+
+	if (todayISO >= preview.nextPeriodStartDate) {
+		return {
+			valid: false,
+			error:
+				locale === 'en'
+					? 'Pay Date can no longer be adjusted because Pay Date has arrived.'
+					: 'Tanggal Gajian tidak dapat disesuaikan lagi karena Tanggal Gajian sudah tiba.'
+		};
+	}
+
+	const mode = input.mode;
+	if (mode === 'keep') {
+		return {
+			valid: true,
+			mode: 'keep',
+			targetPayDate: preview.nextPeriodStartDate
+		};
+	}
+
+	if (mode === 'delay_once') {
+		const rawDate = typeof input.newPayDate === 'string' ? input.newPayDate.trim() : '';
+		if (!isValidISODate(rawDate)) {
+			return {
+				valid: false,
+				error:
+					locale === 'en'
+						? 'Please choose a valid upcoming Pay Date (YYYY-MM-DD).'
+						: 'Harap pilih Tanggal Gajian baru yang valid (YYYY-MM-DD).'
+			};
+		}
+
+		const tomorrowISO = addDaysISO(todayISO, 1);
+		const minDate = options.allowShortenOrRevert
+			? preview.baseUpcomingPayDate > tomorrowISO
+				? preview.baseUpcomingPayDate
+				: tomorrowISO
+			: addDaysISO(
+					preview.nextPeriodStartDate > todayISO ? preview.nextPeriodStartDate : todayISO,
+					1
+				);
+		const maxDate = addDaysISO(preview.baseUpcomingPayDate, MAX_ONE_TIME_PAY_DATE_DELAY_DAYS);
+
+		if (rawDate < minDate) {
+			return {
+				valid: false,
+				error:
+					locale === 'en'
+						? `The adjusted Pay Date must be on or after ${minDate}.`
+						: `Tanggal Gajian penyesuaian minimal pada ${minDate}.`
+			};
+		}
+
+		if (rawDate > maxDate) {
+			return {
+				valid: false,
+				error:
+					locale === 'en'
+						? `A one-time delay cannot exceed ${MAX_ONE_TIME_PAY_DATE_DELAY_DAYS} days (maximum ${maxDate}).`
+						: `Penundaan satu kali maksimal ${MAX_ONE_TIME_PAY_DATE_DELAY_DAYS} hari (maksimal ${maxDate}).`
+			};
+		}
+
+		if (options.allowShortenOrRevert && rawDate === preview.baseUpcomingPayDate) {
+			return {
+				valid: true,
+				mode: 'revert_override',
+				targetPayDate: rawDate,
+				newEndDate: addDaysISO(rawDate, -1)
+			};
+		}
+
+		return {
+			valid: true,
+			mode: 'delay_once',
+			targetPayDate: rawDate,
+			newEndDate: addDaysISO(rawDate, -1)
+		};
+	}
+
+	if (mode === 'delay_forever') {
+		const rawDay = input.newPayDay;
+		const parsed =
+			typeof rawDay === 'number'
+				? rawDay
+				: typeof rawDay === 'string' && /^\d+$/.test(rawDay.trim())
+					? parseInt(rawDay.trim(), 10)
+					: NaN;
+
+		if (Number.isNaN(parsed) || !Number.isInteger(parsed) || parsed < 1 || parsed > 31) {
+			return {
+				valid: false,
+				error:
+					locale === 'en'
+						? 'Pay Date must be a whole number between 1 and 31.'
+						: 'Tanggal Gajian harus berupa angka antara 1 sampai 31.'
+			};
+		}
+
+		if (parsed === routinePayDay) {
+			return {
+				valid: false,
+				error:
+					locale === 'en'
+						? 'Choose a different Pay Date or confirm the current schedule.'
+						: 'Pilih angka Tanggal Gajian yang berbeda atau konfirmasi jadwal saat ini.'
+			};
+		}
+
+		const newNextStartDate = getFirstPayDateOnOrAfter(
+			addDaysISO(preview.nextPeriodStartDate, 1),
+			parsed
+		);
+
+		return {
+			valid: true,
+			mode: 'delay_forever',
+			payDay: parsed,
+			targetPayDate: newNextStartDate,
+			newEndDate: addDaysISO(newNextStartDate, -1)
+		};
+	}
+
+	return {
+		valid: false,
+		error:
+			locale === 'en'
+				? 'Invalid Pay Date confirmation option.'
+				: 'Pilihan konfirmasi Tanggal Gajian tidak valid.'
 	};
 }
 
@@ -246,7 +522,7 @@ export function resolvePeriodTransition(
 		return { action: 'keep' };
 	}
 
-	const preview = previewPayDayTransition(activePeriod, targetPayDay);
+	const preview = previewPayDayTransition(activePeriod, targetPayDay, todayISO);
 
 	if (preview.nextPeriodStartDate > todayISO) {
 		return {

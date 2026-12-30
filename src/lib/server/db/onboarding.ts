@@ -7,6 +7,7 @@ import {
 	calculateTotalIncome,
 	type CategoryInput
 } from '#lib/validation/onboarding.js';
+import { addDaysISO } from '#lib/validation/period.js';
 
 export interface SaveOnboardingInput {
 	payDay: number;
@@ -270,6 +271,8 @@ export async function completeOnboarding(
 			totalIncome,
 			status: 'active',
 			incomeConfirmedAt: now,
+			payDateConfirmedFor: addDaysISO(endDate, 1),
+			nextPayDateOverride: null,
 			createdAt: now
 		})
 	);

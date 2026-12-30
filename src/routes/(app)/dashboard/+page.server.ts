@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types.js';
 import { redirect } from '@sveltejs/kit';
 import { getDashboardData, calculateDashboardSummary } from '#lib/server/db/dashboard.js';
 import { confirmIncomeAction } from '#lib/server/actions/confirm-income.js';
+import { confirmPayDateAction } from '#lib/server/actions/confirm-pay-date.js';
 
 export const load: PageServerLoad = async ({ locals, platform }) => {
 	if (!locals.user) {
@@ -35,5 +36,8 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 export const actions: Actions = {
 	confirmIncome: async (event) => {
 		return confirmIncomeAction(event);
+	},
+	confirmPayDate: async (event) => {
+		return confirmPayDateAction(event);
 	}
 };

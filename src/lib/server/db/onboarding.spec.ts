@@ -254,6 +254,8 @@ describe('Onboarding D1 Database & Drizzle Operations (Miniflare)', () => {
 		expect(period.status).toBe('active');
 		expect(period.incomeConfirmedAt).not.toBeNull();
 		expect(period.incomeConfirmedAt).toBeInstanceOf(Date);
+		expect(period.payDateConfirmedFor).toBe('2026-10-25');
+		expect(period.nextPayDateOverride).toBeNull();
 
 		// Check categories created for this period
 		const categories = await db.select().from(category).where(eq(category.periodId, period.id));

@@ -116,7 +116,7 @@
 		<section aria-label={t('dashboard.sectionPeriodSummary')} class="mb-8">
 			<Card variant="default" padding="lg" class="shadow-sm">
 				<div
-					class="flex items-center justify-between border-b border-fog pb-3.5 dark:border-dark-border"
+					class="flex flex-col gap-2 border-b border-fog pb-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-dark-border"
 				>
 					<div>
 						<span
@@ -128,9 +128,23 @@
 							{t('dashboard.budgetSummary')}
 						</h2>
 					</div>
-					<div class="flex items-center gap-1.5 text-xs font-semibold text-slate dark:text-pebble">
-						<span class="inline-block h-2 w-2 rounded-full bg-lime-voltage"></span>
-						<span>{t('dashboard.payDayPrefix', { day: data.period.payDay })}</span>
+					<div
+						class="flex flex-col items-start gap-0.5 text-left text-xs font-semibold text-slate sm:items-end sm:text-right dark:text-pebble"
+					>
+						<div class="flex items-center gap-1.5">
+							<span class="inline-block h-2 w-2 shrink-0 rounded-full bg-lime-voltage"></span>
+							<span>{t('dashboard.payDayPrefix', { day: data.period.payDay })}</span>
+						</div>
+						{#if data.period.nextPayDateOverride}
+							<span
+								data-testid="dashboard-payday-override-notice"
+								class="text-[11px] font-medium text-forest-ink dark:text-lime-voltage"
+							>
+								{t('dashboard.payDayOverrideNotice', {
+									date: formatDate(data.period.nextPayDateOverride, getLocale())
+								})}
+							</span>
+						{/if}
 					</div>
 				</div>
 

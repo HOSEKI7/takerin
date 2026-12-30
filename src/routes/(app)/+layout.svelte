@@ -4,6 +4,7 @@
 	import MobileNav from '#lib/components/MobileNav.svelte';
 	import ContentHeader from '#lib/components/ContentHeader.svelte';
 	import IncomeConfirmationModal from '#lib/components/IncomeConfirmationModal.svelte';
+	import PayDateConfirmationModal from '#lib/components/PayDateConfirmationModal.svelte';
 	import ReviewFeedbackModal from '#lib/components/ReviewFeedbackModal.svelte';
 	import { showFlashToast } from '#lib/notifications/toast.js';
 	import type { FlashToastPayload } from '#lib/notifications/types.js';
@@ -24,6 +25,13 @@
 	const isExpenseFormRoute = $derived(
 		page.url.pathname.endsWith('/expenses/new') || page.url.pathname.includes('/edit')
 	);
+	const isPayDateExcludedRoute = $derived(
+		isExpenseFormRoute || page.url.pathname.startsWith('/settings')
+	);
+	const showPayDateGate = $derived(
+		Boolean(!showIncomeGate && !isPayDateExcludedRoute && data.payDateGate?.shouldPrompt)
+	);
+	const isBlockingGateActive = $derived(showIncomeGate || showPayDateGate);
 	const hasReviewPromptParam = $derived(page.url.searchParams.get('reviewPrompt') === 'true');
 
 	let isFeedbackModalOpen = $state(false);
@@ -45,6 +53,7 @@
 			!isExpenseFormRoute &&
 			!hasSubmittedFeedbackLocally &&
 			!showIncomeGate &&
+			!showPayDateGate &&
 			!hasDismissedThisSession &&
 			!isFeedbackModalOpen
 		) {
@@ -74,9 +83,9 @@
 		hasSubmittedFeedbackLocally = true;
 	}
 
-	// Prevent client-side navigation bypass while gate is active
+	// Prevent client-side navigation bypass while a blocking confirmation gate is active
 	beforeNavigate(({ cancel, type }) => {
-		if (showIncomeGate && !isLoggingOut && (type === 'link' || type === 'popstate')) {
+		if (isBlockingGateActive && !isLoggingOut && (type === 'link' || type === 'popstate')) {
 			cancel();
 		}
 	});
@@ -99,10 +108,10 @@
 <div
 	class="min-h-screen bg-paper font-sans text-charcoal transition-colors dark:bg-dark-surface dark:text-linen-mist"
 >
-	<!-- App Shell: rendered inert and non-interactive when the income confirmation gate is active -->
+	<!-- App Shell: rendered inert and non-interactive when a blocking confirmation gate is active -->
 	<div
-		inert={showIncomeGate ? true : undefined}
-		class={showIncomeGate ? 'pointer-events-none select-none' : ''}
+		inert={isBlockingGateActive ? true : undefined}
+		class={isBlockingGateActive ? 'pointer-events-none select-none' : ''}
 	>
 		<!-- Desktop Sidebar Navigation (≥ 1024px) -->
 		<DesktopSidebar
@@ -149,6 +158,13 @@
 		isOpen={showIncomeGate}
 		initialSources={data.incomeSources}
 		actionUrl="/dashboard?/confirmIncome"
+	/>
+
+	<!-- Blocking H-3..H-1 Pay Date Confirmation Gate (ADR-0017) -->
+	<PayDateConfirmationModal
+		isOpen={showPayDateGate}
+		gate={data.payDateGate ?? null}
+		actionUrl="/dashboard?/confirmPayDate"
 	/>
 
 	<!-- Non-intrusive Automated & Global Review/Feedback Modal (Issue #55) -->

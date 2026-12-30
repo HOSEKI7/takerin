@@ -47,24 +47,25 @@ describe('Settings Validation & Formatting (Seam 1)', () => {
 			expect(res.payDay).toBe(28);
 		});
 
-		it('accepts valid pay day when today is Oct 23 (H-2, strictly before Oct 24)', () => {
+		it('accepts valid pay day when today is Oct 23 (H-2, strictly before Oct 25)', () => {
 			const today = new Date('2026-10-23');
 			const res = validatePayDate(1, 25, activePeriodEndDate, today);
 			expect(res.valid).toBe(true);
 			expect(res.payDay).toBe(1);
 		});
 
-		it('rejects pay day change on activePeriodEndDate (H-1, Oct 24) under Option A', () => {
+		it('accepts pay day change on activePeriodEndDate (H-1, Oct 24) under ADR-0017', () => {
 			const today = new Date('2026-10-24');
 			const res = validatePayDate(28, 25, activePeriodEndDate, today);
-			expect(res.valid).toBe(false);
-			expect(res.error).toMatch(/sebelum 1 hari sebelum/i);
+			expect(res.valid).toBe(true);
+			expect(res.payDay).toBe(28);
 		});
 
-		it('rejects pay day change after activePeriodEndDate (Oct 25 or later)', () => {
+		it('rejects pay day change on or after next active Pay Date (Oct 25 or later)', () => {
 			const today = new Date('2026-10-25');
 			const res = validatePayDate(28, 25, activePeriodEndDate, today);
 			expect(res.valid).toBe(false);
+			expect(res.error).toMatch(/sebelum Tanggal Gajian aktif berikutnya/i);
 		});
 
 		it('rejects invalid pay day numbers (< 1 or > 31 or non-integer)', () => {
@@ -75,32 +76,34 @@ describe('Settings Validation & Formatting (Seam 1)', () => {
 			expect(validatePayDate(15.5, 25, activePeriodEndDate, today).valid).toBe(false);
 		});
 
-		it('allows unchanged payDay even when locked and returns bilingual errors for changes', () => {
-			const today = new Date('2026-10-24'); // H-1 locked
+		it('allows unchanged payDay even when locked and respects timezone & transition guard', () => {
+			const today = new Date('2026-10-25'); // H-0 locked
 			const unchangedRes = validatePayDate(25, 25, activePeriodEndDate, today, {
 				locale: 'en',
 				isInTransition: true
 			});
 			expect(unchangedRes).toEqual({ valid: true, payDay: 25, unchanged: true });
 
-			const transitionRes = validatePayDate(1, 25, '2026-10-31', today, {
+			const transitionRes = validatePayDate(1, 25, '2026-10-31', new Date('2026-10-26'), {
 				locale: 'en',
 				isInTransition: true
 			});
 			expect(transitionRes.valid).toBe(false);
 			expect(transitionRes.error).toMatch(/transition extension/i);
 
-			const wibCutoffInstant = new Date('2026-10-23T17:30:00.000Z'); // 2026-10-24 00:30 WIB
+			const wibCutoffInstant = new Date('2026-10-24T17:30:00.000Z'); // 2026-10-25 00:30 WIB (H-0)
 			expect(
 				validatePayDate(1, 25, activePeriodEndDate, wibCutoffInstant, {
 					timeZone: 'Asia/Jakarta',
-					locale: 'en'
+					locale: 'en',
+					nextPeriodStartDate: '2026-10-25'
 				}).valid
 			).toBe(false);
 			expect(
 				validatePayDate(1, 25, activePeriodEndDate, wibCutoffInstant, {
 					timeZone: 'UTC',
-					locale: 'en'
+					locale: 'en',
+					nextPeriodStartDate: '2026-10-25'
 				}).valid
 			).toBe(true);
 		});

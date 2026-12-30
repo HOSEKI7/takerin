@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
 	isPeriodExpired,
+	isValidISODate,
 	calculateCurrentPeriodDates,
 	formatDateISOInTimeZone,
 	getFirstPayDateOnOrAfter,
 	calculateCycleEndDate,
 	previewPayDayTransition,
+	evaluatePayDateConfirmationGate,
+	validatePayDateConfirmationInput,
 	resolvePeriodTransition
 } from './period.js';
 
@@ -156,10 +159,12 @@ describe('Period Date & Lifecycle Calculations', () => {
 			// Preview on Dec 18
 			expect(previewPayDayTransition(activePeriod, 1)).toEqual({
 				originalEndDate: '2026-12-27',
+				baseUpcomingPayDate: '2027-01-01',
 				effectiveEndDate: '2026-12-31',
 				nextPeriodStartDate: '2027-01-01',
 				isExtended: false,
 				isPendingChange: true,
+				isOneTimeOverride: false,
 				hasScheduledPayDayChange: true
 			});
 
@@ -232,6 +237,278 @@ describe('Period Date & Lifecycle Calculations', () => {
 				endDate: '2026-05-24',
 				payDay: 25
 			});
+		});
+
+		it('supports reverting an eager endDate update before originalEndDate is reached', () => {
+			// Started Dec 1 with payDay 1; eagerly extended to Jan 4 when user temporarily picked payDay 5 on Dec 29
+			const eagerlyExtended = {
+				startDate: '2026-12-01',
+				endDate: '2027-01-04',
+				payDay: 1
+			};
+
+			// On Dec 30 (<= originalEndDate Dec 31), reverting to payDay 1 cleanly restores Dec 31
+			expect(previewPayDayTransition(eagerlyExtended, 1, '2026-12-30')).toMatchObject({
+				originalEndDate: '2026-12-31',
+				baseUpcomingPayDate: '2027-01-01',
+				effectiveEndDate: '2026-12-31',
+				nextPeriodStartDate: '2027-01-01',
+				isOneTimeOverride: false,
+				daysUntilNextPayDate: 2
+			});
+		});
+	});
+
+	describe('Pay Date Confirmation Gate & One-Time Override (ADR-0017)', () => {
+		const confirmedDate = new Date('2026-12-01T00:00:00.000Z');
+		const decCycle = {
+			startDate: '2026-12-01',
+			endDate: '2026-12-31',
+			payDay: 1,
+			incomeConfirmedAt: confirmedDate,
+			payDateConfirmedFor: null as string | null,
+			nextPayDateOverride: null as string | null
+		};
+
+		it('validates real calendar ISO dates strictly', () => {
+			expect(isValidISODate('2027-01-05')).toBe(true);
+			expect(isValidISODate('2028-02-29')).toBe(true);
+			expect(isValidISODate('2027-02-29')).toBe(false);
+			expect(isValidISODate('2027-02-30')).toBe(false);
+			expect(isValidISODate('2027-13-01')).toBe(false);
+			expect(isValidISODate('2027-1-5')).toBe(false);
+		});
+
+		it('activates H-3..H-1 gate only when income is confirmed and pay date is unconfirmed', () => {
+			// H-4 -> off
+			expect(evaluatePayDateConfirmationGate(decCycle, 1, '2026-12-28')?.shouldPrompt).toBe(false);
+			// H-3, H-2, H-1 -> on
+			expect(evaluatePayDateConfirmationGate(decCycle, 1, '2026-12-29')).toMatchObject({
+				shouldPrompt: true,
+				daysUntilPayDate: 3,
+				upcomingPayDate: '2027-01-01',
+				minOneTimeDate: '2027-01-02',
+				maxOneTimeDate: '2027-01-21'
+			});
+			expect(evaluatePayDateConfirmationGate(decCycle, 1, '2026-12-30')?.shouldPrompt).toBe(true);
+			expect(evaluatePayDateConfirmationGate(decCycle, 1, '2026-12-31')?.shouldPrompt).toBe(true);
+			// H-0 -> off
+			expect(evaluatePayDateConfirmationGate(decCycle, 1, '2027-01-01')?.shouldPrompt).toBe(false);
+
+			// Income not confirmed -> off (IncomeConfirmationModal has priority)
+			expect(
+				evaluatePayDateConfirmationGate({ ...decCycle, incomeConfirmedAt: null }, 1, '2026-12-29')
+					?.shouldPrompt
+			).toBe(false);
+
+			// Already confirmed for 2027-01-01 -> off across H-2 and H-1
+			expect(
+				evaluatePayDateConfirmationGate(
+					{ ...decCycle, payDateConfirmedFor: '2027-01-01' },
+					1,
+					'2026-12-30'
+				)?.shouldPrompt
+			).toBe(false);
+			expect(
+				evaluatePayDateConfirmationGate(
+					{ ...decCycle, payDateConfirmedFor: '2027-01-01' },
+					1,
+					'2026-12-31'
+				)?.shouldPrompt
+			).toBe(false);
+		});
+
+		it('clamps H-3..H-1 window correctly for payDay 31 in February and leap years', () => {
+			const feb2027 = {
+				startDate: '2027-01-31',
+				endDate: '2027-02-27',
+				payDay: 31,
+				incomeConfirmedAt: confirmedDate,
+				payDateConfirmedFor: null,
+				nextPayDateOverride: null
+			};
+			expect(evaluatePayDateConfirmationGate(feb2027, 31, '2027-02-24')?.shouldPrompt).toBe(false);
+			expect(evaluatePayDateConfirmationGate(feb2027, 31, '2027-02-25')).toMatchObject({
+				shouldPrompt: true,
+				upcomingPayDate: '2027-02-28',
+				daysUntilPayDate: 3
+			});
+
+			const feb2028 = {
+				startDate: '2028-01-31',
+				endDate: '2028-02-28',
+				payDay: 31,
+				incomeConfirmedAt: confirmedDate,
+				payDateConfirmedFor: null,
+				nextPayDateOverride: null
+			};
+			expect(evaluatePayDateConfirmationGate(feb2028, 31, '2028-02-26')).toMatchObject({
+				shouldPrompt: true,
+				upcomingPayDate: '2028-02-29',
+				daysUntilPayDate: 3
+			});
+		});
+
+		it('keeps gate active during ADR-0016 transition extension (28 -> 1 on Dec 29)', () => {
+			const transitionPeriod = {
+				startDate: '2026-11-28',
+				endDate: '2026-12-31',
+				payDay: 28,
+				incomeConfirmedAt: confirmedDate,
+				payDateConfirmedFor: null,
+				nextPayDateOverride: null
+			};
+			expect(evaluatePayDateConfirmationGate(transitionPeriod, 1, '2026-12-29')).toMatchObject({
+				shouldPrompt: true,
+				isInTransition: true,
+				upcomingPayDate: '2027-01-01',
+				daysUntilPayDate: 3
+			});
+		});
+
+		it('does not re-prompt after delaying once and rolls back to routine payDay on next cycle', () => {
+			const delayedOnce = {
+				...decCycle,
+				endDate: '2027-01-04',
+				nextPayDateOverride: '2027-01-05',
+				payDateConfirmedFor: '2027-01-05'
+			};
+
+			// Even on Jan 2..4 (H-3..H-1 of Jan 5), stays suppressed until Jan 5 arrives
+			expect(evaluatePayDateConfirmationGate(delayedOnce, 1, '2027-01-02')?.shouldPrompt).toBe(
+				false
+			);
+			expect(evaluatePayDateConfirmationGate(delayedOnce, 1, '2027-01-04')?.shouldPrompt).toBe(
+				false
+			);
+
+			// On Jan 5, rollover produces Jan 5..Jan 31 with routine payDay = 1
+			expect(resolvePeriodTransition(delayedOnce, 1, '2027-01-05')).toEqual({
+				action: 'rollover',
+				startDate: '2027-01-05',
+				endDate: '2027-01-31',
+				payDay: 1
+			});
+		});
+
+		it('handles cross-month one-time override (28 Dec -> 3 Jan) returning to Jan 28', () => {
+			const dec28Override = {
+				startDate: '2026-11-28',
+				endDate: '2027-01-02',
+				payDay: 28,
+				incomeConfirmedAt: confirmedDate,
+				nextPayDateOverride: '2027-01-03',
+				payDateConfirmedFor: '2027-01-03'
+			};
+			expect(resolvePeriodTransition(dec28Override, 28, '2027-01-03')).toEqual({
+				action: 'rollover',
+				startDate: '2027-01-03',
+				endDate: '2027-01-27',
+				payDay: 28
+			});
+		});
+
+		it('validates keep, delay_once (with bounds & revert), and delay_forever inputs', () => {
+			expect(validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', { mode: 'keep' })).toEqual(
+				{
+					valid: true,
+					mode: 'keep',
+					targetPayDate: '2027-01-01'
+				}
+			);
+
+			// Valid delay_once
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_once',
+					newPayDate: '2027-01-05'
+				})
+			).toEqual({
+				valid: true,
+				mode: 'delay_once',
+				targetPayDate: '2027-01-05',
+				newEndDate: '2027-01-04'
+			});
+
+			// Rejects invalid date, earlier/same date, and > 20 days delay
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_once',
+					newPayDate: '2027-02-30'
+				}).valid
+			).toBe(false);
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_once',
+					newPayDate: '2027-01-01'
+				}).valid
+			).toBe(false);
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_once',
+					newPayDate: '2027-01-22'
+				}).valid
+			).toBe(false);
+
+			// Rejects on H-0
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2027-01-01', { mode: 'keep' }).valid
+			).toBe(false);
+
+			// Allows reverting active override back to base upcoming pay date in /settings
+			const overridden = {
+				...decCycle,
+				endDate: '2027-01-04',
+				nextPayDateOverride: '2027-01-05',
+				payDateConfirmedFor: '2027-01-05'
+			};
+			expect(
+				validatePayDateConfirmationInput(
+					overridden,
+					1,
+					'2026-12-30',
+					{ mode: 'delay_once', newPayDate: '2027-01-01' },
+					{ allowShortenOrRevert: true }
+				)
+			).toEqual({
+				valid: true,
+				mode: 'revert_override',
+				targetPayDate: '2027-01-01',
+				newEndDate: '2026-12-31'
+			});
+
+			// Rejects reverting to past date when today is already Jan 2
+			expect(
+				validatePayDateConfirmationInput(
+					overridden,
+					1,
+					'2027-01-02',
+					{ mode: 'delay_once', newPayDate: '2027-01-01' },
+					{ allowShortenOrRevert: true }
+				).valid
+			).toBe(false);
+
+			// Valid delay_forever
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_forever',
+					newPayDay: 5
+				})
+			).toEqual({
+				valid: true,
+				mode: 'delay_forever',
+				payDay: 5,
+				targetPayDate: '2027-01-05',
+				newEndDate: '2027-01-04'
+			});
+
+			// Same routine payDay rejected for delay_forever
+			expect(
+				validatePayDateConfirmationInput(decCycle, 1, '2026-12-29', {
+					mode: 'delay_forever',
+					newPayDay: 1
+				}).valid
+			).toBe(false);
 		});
 	});
 });

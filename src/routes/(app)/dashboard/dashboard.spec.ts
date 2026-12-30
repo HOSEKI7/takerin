@@ -230,6 +230,21 @@ describe('Dashboard Route Server (+page.server.ts)', () => {
 			location: '/auth/login'
 		});
 	});
+
+	it('exports confirmPayDate form action that delegates to confirmPayDateAction (ADR-0017)', async () => {
+		expect(actions.confirmPayDate).toBeDefined();
+
+		await expect(
+			actions.confirmPayDate({
+				locals: { user: null },
+				platform: { env: { DB: {} as unknown as D1Database } },
+				request: { formData: async () => new FormData() }
+			} as unknown as Parameters<typeof actions.confirmPayDate>[0])
+		).rejects.toMatchObject({
+			status: 303,
+			location: '/auth/login'
+		});
+	});
 });
 
 describe('Dashboard Page Component UI (Issue #65 Hero Balance & Categories)', () => {

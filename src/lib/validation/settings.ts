@@ -1,4 +1,4 @@
-import { formatDateISOInTimeZone } from './period.js';
+import { addDaysISO, formatDateISOInTimeZone } from './period.js';
 
 export interface CsvExpenseItem {
 	date: string;
@@ -41,15 +41,17 @@ export interface ValidatePayDateOptions {
 	locale?: 'id' | 'en';
 	isInTransition?: boolean;
 	lockEndDate?: string;
+	nextPeriodStartDate?: string;
 }
 
 /**
  * Validates Pay Date update:
  * - Must be an integer between 1 and 31.
  * - Unchanged payDay is always accepted so unrelated preferences (language/theme) can be saved.
- * - Timing validation (Option A - Strict):
- *   Hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya,
- *   dan tidak boleh diubah lagi ketika periode sedang dalam masa perpanjangan transisi.
+ * - Timing validation (ADR-0017):
+ *   Boleh diubah hingga akhir H-1 (strictly before next active Pay Date / H-0),
+ *   dan tidak boleh diubah lagi selama masa perpanjangan transisi yang sudah melewati
+ *   tanggal berakhir siklus asli hingga Periode Bulan baru dimulai.
  */
 export function validatePayDate(
 	newPayDay: unknown,
@@ -87,15 +89,20 @@ export function validatePayDate(
 
 	const todayISO = formatDateISOInTimeZone(today, options.timeZone);
 	const cutoffDate = options.lockEndDate || activePeriodEndDate;
+	const lockStartISO = options.nextPeriodStartDate
+		? options.nextPeriodStartDate
+		: cutoffDate
+			? addDaysISO(cutoffDate, 1)
+			: '';
 
-	// Option A: today must be strictly before cutoffDate (H-2 or earlier)
-	if (cutoffDate && todayISO >= cutoffDate) {
+	// ADR-0017: allowed up through H-1 (strictly before H-0 / nextPeriodStartDate)
+	if (lockStartISO && todayISO >= lockStartISO) {
 		return {
 			valid: false,
 			error:
 				locale === 'en'
-					? 'Pay Date can only be changed before 1 day prior to the next active Pay Date.'
-					: 'Tanggal Gajian hanya boleh diubah sebelum 1 hari sebelum Tanggal Gajian aktif berikutnya.'
+					? 'Pay Date can only be changed before the next active Pay Date arrives.'
+					: 'Tanggal Gajian hanya boleh diubah sebelum Tanggal Gajian aktif berikutnya tiba.'
 		};
 	}
 

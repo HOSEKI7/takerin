@@ -6,6 +6,7 @@ import { getNotificationPreference } from '#lib/server/db/notifications.js';
 import { validateIncomeEditable, validateIncomeSources } from '#lib/validation/income.js';
 import {
 	DEFAULT_TIMEZONE,
+	formatDateISOInTimeZone,
 	previewPayDayTransition,
 	resolveTimeZone
 } from '#lib/validation/period.js';
@@ -13,7 +14,12 @@ import {
 async function resolveIncomeLockContext(
 	d1: D1Database,
 	userId: string,
-	activePeriod: { startDate: string; endDate: string; payDay: number }
+	activePeriod: {
+		startDate: string;
+		endDate: string;
+		payDay: number;
+		nextPayDateOverride?: string | null;
+	}
 ): Promise<{ timeZone: string; effectiveEndDate: string }> {
 	if (typeof (d1 as Partial<D1Database>).prepare !== 'function') {
 		return { timeZone: DEFAULT_TIMEZONE, effectiveEndDate: activePeriod.endDate };
@@ -25,8 +31,9 @@ async function resolveIncomeLockContext(
 	]);
 
 	const timeZone = resolveTimeZone(pref?.timezone ?? DEFAULT_TIMEZONE);
+	const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
 	const targetPayDay = settings?.payDay ?? activePeriod.payDay;
-	const preview = previewPayDayTransition(activePeriod, targetPayDay);
+	const preview = previewPayDayTransition(activePeriod, targetPayDay, todayISO);
 
 	return {
 		timeZone,

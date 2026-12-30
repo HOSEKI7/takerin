@@ -9,7 +9,7 @@ Satu siklus budget yang dimulai dari Tanggal Gajian user hingga satu hari sebelu
 _Avoid_: Bulan kalender, billing cycle
 
 **Tanggal Gajian (Pay Date)**:
-Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah, tapi hanya sebelum 1 hari sebelum Tanggal Gajian aktif — perubahan berlaku mulai Periode Bulan berikutnya, dengan memperpanjang Periode Bulan berjalan hingga H-1 Tanggal Gajian baru tanpa tumpang tindih maupun siklus mini. Lihat: `docs/adr/0016-pay-date-change-bridge-extension-and-timezone-consistency.md`.
+Angka hari (1-31) yang menandai awal Periode Bulan baru. Ditentukan user saat onboarding (misal: 25). Jika bulan tidak punya tanggal tersebut (misal: 31 di Februari), fallback ke hari terakhir bulan. Boleh diubah hingga sebelum Tanggal Gajian aktif berikutnya tiba (termasuk H-1) — penundaan berlaku mulai Periode Bulan berikutnya, baik hanya sekali (*one-time override*) maupun seterusnya, dengan memperpanjang Periode Bulan berjalan hingga H-1 Tanggal Gajian baru tanpa tumpang tindih maupun siklus mini. Lihat: `docs/adr/0016-pay-date-change-bridge-extension-and-timezone-consistency.md` dan `docs/adr/0017-pay-date-confirmation-gate-and-one-time-override.md`.
 _Avoid_: Start date, cycle date
 
 **Sumber Pemasukan (Income Source)**:
@@ -23,6 +23,10 @@ _Avoid_: Total income, budget total
 **Konfirmasi Pemasukan Bulanan (Monthly Income Confirmation)**:
 Dialog pemblokir interaktif yang muncul pertama kali saat pengguna membuka aplikasi setelah Tanggal Gajian untuk memverifikasi atau memperbarui daftar Sumber Pemasukan pada Periode Bulan yang baru dimulai.
 _Avoid_: Popup gaji, konfirmasi salary, alert gajian
+
+**Konfirmasi Tanggal Gajian (Pay Date Confirmation)**:
+Dialog pemblokir interaktif yang muncul sekali pada jendela H-3 hingga H-1 sebelum Tanggal Gajian untuk memastikan apakah jadwal tetap atau mengalami penundaan — dengan pilihan cakupan hanya gajian terdekat ini (*one-time override*) atau untuk seterusnya. Setelah dikonfirmasi sekali, dialog tidak muncul kembali hingga Tanggal Gajian tersebut tiba. Lihat: `docs/adr/0017-pay-date-confirmation-gate-and-one-time-override.md`.
+_Avoid_: Popup tunda gaji, reminder gajian H-3, alert geser tanggal
 
 **Kategori (Category)**:
 Pos alokasi budget dengan nama dan persentase dari Pemasukan Bulanan. Jumlah persentase semua Kategori aktif harus selalu 100%. Setiap Kategori memiliki flag apakah termasuk Kategori Tabungan atau bukan.

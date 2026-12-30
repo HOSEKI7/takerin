@@ -493,6 +493,8 @@ describe('Dashboard D1 Operations & Calculations (Miniflare)', () => {
 			status: 'active',
 			aiSummary: null,
 			incomeConfirmedAt: now,
+			payDateConfirmedFor: null,
+			nextPayDateOverride: null,
 			createdAt: now
 		};
 

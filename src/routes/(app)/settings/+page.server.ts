@@ -22,10 +22,14 @@ import {
 } from '#lib/server/db/notifications.js';
 import {
 	DEFAULT_TIMEZONE,
+	MAX_ONE_TIME_PAY_DATE_DELAY_DAYS,
+	addDaysISO,
 	formatDateISOInTimeZone,
 	previewPayDayTransition,
-	resolveTimeZone
+	resolveTimeZone,
+	validatePayDateConfirmationInput
 } from '#lib/validation/period.js';
+import { confirmOrDelayPayDate } from '#lib/server/db/period.js';
 import { getVapidPublicKey } from '#lib/server/notifications/web-push.js';
 import type {
 	NotificationPreferenceDTO,
@@ -86,11 +90,27 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 	const timeZone = resolveTimeZone(notificationPreferences.timezone);
 	const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
 	const payDayTransition = data.activePeriod
-		? previewPayDayTransition(data.activePeriod, data.settings.payDay)
+		? previewPayDayTransition(data.activePeriod, data.settings.payDay, todayISO)
 		: null;
 	const isInTransitionLock = Boolean(
-		payDayTransition && payDayTransition.isExtended && todayISO >= payDayTransition.originalEndDate
+		payDayTransition && payDayTransition.isExtended && todayISO > payDayTransition.originalEndDate
 	);
+	const tomorrowISO = addDaysISO(todayISO, 1);
+	const overrideEditBounds =
+		payDayTransition?.isOneTimeOverride && todayISO < payDayTransition.nextPeriodStartDate
+			? {
+					minDate:
+						payDayTransition.baseUpcomingPayDate > tomorrowISO
+							? payDayTransition.baseUpcomingPayDate
+							: tomorrowISO,
+					maxDate: addDaysISO(
+						payDayTransition.baseUpcomingPayDate,
+						MAX_ONE_TIME_PAY_DATE_DELAY_DAYS
+					),
+					canRevert: payDayTransition.baseUpcomingPayDate > todayISO,
+					baseUpcomingPayDate: payDayTransition.baseUpcomingPayDate
+				}
+			: null;
 
 	return {
 		profile: data.user,
@@ -98,6 +118,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		activePeriod: data.activePeriod,
 		payDayTransition,
 		isInTransitionLock,
+		overrideEditBounds,
 		todayISO,
 		periods,
 		notificationPreferences,
@@ -162,17 +183,34 @@ export const actions: Actions = {
 			throw redirect(303, '/auth/login');
 		}
 
-		const payload: { payDay?: number; language?: string; theme?: string } = {};
+		const payload: {
+			payDay?: number;
+			language?: string;
+			theme?: string;
+			activePeriodSync?: {
+				periodId: string;
+				endDate: string;
+				nextPayDateOverride: string | null;
+				payDateConfirmedFor?: string | null;
+			};
+		} = {};
 
 		// 1. Pay Day update
 		if (rawPayDay !== null && rawPayDay !== '') {
 			const activePeriod = currentData.activePeriod;
-			const transition = activePeriod
-				? previewPayDayTransition(activePeriod, currentData.settings.payDay)
-				: null;
 			const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
+			const routinePreview = activePeriod
+				? previewPayDayTransition(
+						{ ...activePeriod, nextPayDateOverride: null },
+						currentData.settings.payDay,
+						todayISO
+					)
+				: null;
 			const isInTransition = Boolean(
-				transition && transition.isExtended && todayISO >= transition.originalEndDate
+				activePeriod &&
+				routinePreview &&
+				activePeriod.endDate > routinePreview.originalEndDate &&
+				todayISO > routinePreview.originalEndDate
 			);
 
 			const valPayDay = validatePayDate(
@@ -184,7 +222,8 @@ export const actions: Actions = {
 					timeZone,
 					locale,
 					isInTransition,
-					lockEndDate: transition?.originalEndDate
+					lockEndDate: routinePreview?.originalEndDate,
+					nextPeriodStartDate: routinePreview?.nextPeriodStartDate
 				}
 			);
 
@@ -193,6 +232,27 @@ export const actions: Actions = {
 			}
 			if (!valPayDay.unchanged) {
 				payload.payDay = valPayDay.payDay;
+				if (activePeriod && routinePreview) {
+					const updatedPreview = previewPayDayTransition(
+						{ ...activePeriod, nextPayDateOverride: null },
+						valPayDay.payDay,
+						todayISO
+					);
+					const currentConfirmed = activePeriod.payDateConfirmedFor ?? null;
+					const updatedConfirmed =
+						currentConfirmed &&
+						(currentConfirmed === routinePreview.nextPeriodStartDate ||
+							currentConfirmed === activePeriod.nextPayDateOverride)
+							? updatedPreview.nextPeriodStartDate
+							: currentConfirmed;
+
+					payload.activePeriodSync = {
+						periodId: activePeriod.id,
+						endDate: updatedPreview.effectiveEndDate,
+						nextPayDateOverride: null,
+						payDateConfirmedFor: updatedConfirmed
+					};
+				}
 			}
 		}
 
@@ -226,6 +286,103 @@ export const actions: Actions = {
 			success: true,
 			settingsMessage:
 				locale === 'en' ? 'Settings saved successfully.' : 'Pengaturan berhasil disimpan.'
+		};
+	},
+
+	updatePayDateOverride: async ({ request, locals, platform, cookies }) => {
+		if (!locals.user) {
+			throw redirect(303, '/auth/login');
+		}
+
+		const rawLocale = cookies?.get?.('takerin_lang');
+		const locale: 'id' | 'en' = rawLocale === 'en' ? 'en' : 'id';
+
+		const d1 = platform?.env?.DB;
+		if (!d1) {
+			return fail(500, {
+				settingsError:
+					locale === 'en' ? 'Database service unavailable.' : 'Database tidak tersedia.'
+			});
+		}
+
+		const [currentData, timeZone] = await Promise.all([
+			getUserSettingsWithProfile(d1, locals.user.id),
+			safeGetUserTimeZone(d1, locals.user.id)
+		]);
+		if (!currentData?.activePeriod) {
+			return fail(400, {
+				settingsError:
+					locale === 'en'
+						? 'Active Monthly Period not found.'
+						: 'Periode Bulan aktif tidak ditemukan.'
+			});
+		}
+
+		const formData = await request.formData();
+		const intent = formData.get('intent');
+		const newPayDate = formData.get('newPayDate');
+		const todayISO = formatDateISOInTimeZone(new Date(), timeZone);
+		const activePeriod = currentData.activePeriod;
+		const preview = previewPayDayTransition(activePeriod, currentData.settings.payDay, todayISO);
+
+		if (intent === 'revert') {
+			if (preview.baseUpcomingPayDate <= todayISO) {
+				return fail(400, {
+					settingsError:
+						locale === 'en'
+							? 'Cannot revert because the original routine Pay Date has already passed.'
+							: 'Tidak dapat dikembalikan karena Tanggal Gajian rutin semula sudah terlewat.'
+				});
+			}
+
+			await confirmOrDelayPayDate(d1, locals.user.id, activePeriod.id, {
+				mode: 'revert_override',
+				targetPayDate: preview.baseUpcomingPayDate,
+				newEndDate: addDaysISO(preview.baseUpcomingPayDate, -1)
+			});
+
+			return {
+				success: true,
+				settingsMessage:
+					locale === 'en'
+						? 'Upcoming Pay Date reverted to the routine schedule.'
+						: 'Tanggal Gajian terdekat dikembalikan ke jadwal rutin.'
+			};
+		}
+
+		const validation = validatePayDateConfirmationInput(
+			activePeriod,
+			currentData.settings.payDay,
+			todayISO,
+			{ mode: 'delay_once', newPayDate },
+			{ locale, allowShortenOrRevert: true }
+		);
+
+		if (
+			!validation.valid ||
+			(validation.mode !== 'delay_once' && validation.mode !== 'revert_override')
+		) {
+			return fail(400, {
+				settingsError: !validation.valid
+					? validation.error
+					: locale === 'en'
+						? 'Invalid Pay Date adjustment.'
+						: 'Penyesuaian Tanggal Gajian tidak valid.'
+			});
+		}
+
+		await confirmOrDelayPayDate(d1, locals.user.id, activePeriod.id, validation);
+
+		return {
+			success: true,
+			settingsMessage:
+				validation.mode === 'revert_override'
+					? locale === 'en'
+						? 'Upcoming Pay Date reverted to the routine schedule.'
+						: 'Tanggal Gajian terdekat dikembalikan ke jadwal rutin.'
+					: locale === 'en'
+						? 'One-time Pay Date adjustment saved.'
+						: 'Penyesuaian Tanggal Gajian terdekat berhasil disimpan.'
 		};
 	},
 

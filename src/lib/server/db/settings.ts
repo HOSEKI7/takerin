@@ -24,6 +24,9 @@ export interface UserProfileAndSettings {
 		startDate: string;
 		endDate: string;
 		payDay: number;
+		incomeConfirmedAt?: Date | null;
+		payDateConfirmedFor?: string | null;
+		nextPayDateOverride?: string | null;
 	} | null;
 }
 
@@ -59,7 +62,10 @@ export async function getUserSettingsWithProfile(
 						id: schema.monthlyPeriod.id,
 						startDate: schema.monthlyPeriod.startDate,
 						endDate: schema.monthlyPeriod.endDate,
-						payDay: schema.monthlyPeriod.payDay
+						payDay: schema.monthlyPeriod.payDay,
+						incomeConfirmedAt: schema.monthlyPeriod.incomeConfirmedAt,
+						payDateConfirmedFor: schema.monthlyPeriod.payDateConfirmedFor,
+						nextPayDateOverride: schema.monthlyPeriod.nextPayDateOverride
 					})
 					.from(schema.monthlyPeriod)
 					.where(
@@ -87,7 +93,10 @@ export async function getUserSettingsWithProfile(
 						id: existingActivePeriod.id,
 						startDate: existingActivePeriod.startDate,
 						endDate: existingActivePeriod.endDate,
-						payDay: existingActivePeriod.payDay
+						payDay: existingActivePeriod.payDay,
+						incomeConfirmedAt: existingActivePeriod.incomeConfirmedAt ?? null,
+						payDateConfirmedFor: existingActivePeriod.payDateConfirmedFor ?? null,
+						nextPayDateOverride: existingActivePeriod.nextPayDateOverride ?? null
 					}
 				: null
 			: (activePeriods?.[0] ?? null);
@@ -123,12 +132,23 @@ export async function updateUserProfile(
 }
 
 /**
- * Updates user settings (payDay, language, theme).
+ * Updates user settings (payDay, language, theme), optionally synchronizing the active monthly
+ * period's endDate / override / confirmation state atomically when payDay changes.
  */
 export async function updateUserSettings(
 	d1: D1Database,
 	userId: string,
-	data: { payDay?: number; language?: string; theme?: string }
+	data: {
+		payDay?: number;
+		language?: string;
+		theme?: string;
+		activePeriodSync?: {
+			periodId: string;
+			endDate: string;
+			nextPayDateOverride: string | null;
+			payDateConfirmedFor?: string | null;
+		};
+	}
 ): Promise<void> {
 	const db = getDb(d1);
 	const now = new Date();
@@ -143,6 +163,35 @@ export async function updateUserSettings(
 	}
 	if (data.language !== undefined) updatePayload.language = data.language;
 	if (data.theme !== undefined) updatePayload.theme = data.theme;
+
+	if (data.activePeriodSync) {
+		const periodSet: Partial<typeof schema.monthlyPeriod.$inferInsert> = {
+			endDate: data.activePeriodSync.endDate,
+			nextPayDateOverride: data.activePeriodSync.nextPayDateOverride
+		};
+		if (data.activePeriodSync.payDateConfirmedFor !== undefined) {
+			periodSet.payDateConfirmedFor = data.activePeriodSync.payDateConfirmedFor;
+		}
+
+		await db.batch([
+			db
+				.update(schema.userSettings)
+				.set(updatePayload)
+				.where(eq(schema.userSettings.userId, userId)),
+			db
+				.update(schema.monthlyPeriod)
+				.set(periodSet)
+				.where(
+					and(
+						eq(schema.monthlyPeriod.id, data.activePeriodSync.periodId),
+						eq(schema.monthlyPeriod.userId, userId),
+						eq(schema.monthlyPeriod.status, 'active')
+					)
+				)
+		]);
+		invalidateActivePeriodCache(userId);
+		return;
+	}
 
 	await db
 		.update(schema.userSettings)
