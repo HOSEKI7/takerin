@@ -34,6 +34,8 @@
 		"enableDarkMode": "Enable dark mode",
 		"switchToLightMode": "Switch to Light Mode",
 		"switchToDarkMode": "Switch to Dark Mode",
+		"showPassword": "Show password",
+		"hidePassword": "Hide password",
 		"period": "Period",
 		"user": "User",
 		"admin": "Administrator"

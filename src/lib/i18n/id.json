@@ -34,6 +34,8 @@
 		"enableDarkMode": "Aktifkan mode gelap",
 		"switchToLightMode": "Ganti ke Mode Terang",
 		"switchToDarkMode": "Ganti ke Mode Gelap",
+		"showPassword": "Tampilkan kata sandi",
+		"hidePassword": "Sembunyikan kata sandi",
 		"period": "Periode",
 		"user": "Pengguna",
 		"admin": "Administrator"

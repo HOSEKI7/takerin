@@ -58,3 +58,10 @@
 html {
 	font-family: var(--font-sans);
 }
+
+/* Hide browser-native password reveal/clear controls (Edge/Chromium on Windows)
+   so they don't duplicate Input.svelte's built-in toggle button. */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+	display: none;
+}
